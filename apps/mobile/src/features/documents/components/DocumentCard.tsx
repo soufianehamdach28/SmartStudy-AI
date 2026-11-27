@@ -8,6 +8,8 @@ import {
   View,
 } from 'react-native';
 import type { DocumentResponse, DocumentStatus } from '@smartstudy/shared';
+import { AppIcon } from '../../../shared/components';
+import { useTheme, type ThemeColors } from '../../../shared/theme';
 
 export interface DocumentCardProps {
   document: DocumentResponse;
@@ -25,7 +27,22 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function getStatusBadgeConfig(status: DocumentStatus): {
+function formatShortDate(isoDate: string): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return isoDate.slice(0, 10);
+  }
+  return parsed.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+}
+
+function getStatusBadgeConfig(
+  status: DocumentStatus,
+  colors: ThemeColors,
+): {
   label: string;
   bg: string;
   text: string;
@@ -34,29 +51,29 @@ function getStatusBadgeConfig(status: DocumentStatus): {
   switch (status) {
     case 'UPLOADED':
       return {
-        label: 'Queued',
-        bg: '#FEF3C7',
-        text: '#92400E',
+        label: 'Uploaded',
+        bg: colors.warningSoft,
+        text: colors.warning,
         showSpinner: true,
       };
     case 'PROCESSING':
       return {
         label: 'Processing...',
-        bg: '#DBEAFE',
-        text: '#1E40AF',
+        bg: colors.warningSoft,
+        text: colors.warning,
         showSpinner: true,
       };
     case 'READY':
       return {
         label: 'Ready',
-        bg: '#D1FAE5',
-        text: '#065F46',
+        bg: colors.successSoft,
+        text: colors.success,
       };
     case 'FAILED':
       return {
         label: 'Failed',
-        bg: '#FEE2E2',
-        text: '#991B1B',
+        bg: colors.dangerSoft,
+        text: colors.danger,
       };
   }
 }
@@ -70,7 +87,9 @@ export function DocumentCard({
   onDelete,
   isDeleting = false,
 }: DocumentCardProps) {
-  const badge = getStatusBadgeConfig(document.status);
+  const { theme } = useTheme();
+  const { colors, radii, shadows, spacing } = theme;
+  const badge = getStatusBadgeConfig(document.status, colors);
   const isPdf = document.mimeType === 'application/pdf';
 
   const handleDeletePress = () => {
@@ -92,31 +111,63 @@ export function DocumentCard({
 
   return (
     <TouchableOpacity
-      style={styles.card}
+      style={[
+        styles.card,
+        shadows.sm,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: radii.lg,
+          padding: spacing.lg,
+          marginBottom: spacing.md,
+        },
+      ]}
       onPress={onPress}
-      activeOpacity={0.7}
-      disabled={!onPress || document.status !== 'READY'}
+      activeOpacity={0.75}
+      disabled={!onPress}
       testID={`document-card-${document.id}`}
     >
       <View style={styles.headerRow}>
-        <View style={styles.iconContainer}>
-          <Text style={styles.fileIcon}>{isPdf ? '📕' : '📝'}</Text>
+        <View
+          style={[
+            styles.iconContainer,
+            {
+              backgroundColor: colors.primarySoft,
+              borderRadius: radii.md,
+              marginRight: spacing.md,
+            },
+          ]}
+        >
+          <Text style={[styles.fileTypeLabel, { color: colors.primary }]}>
+            {isPdf ? 'PDF' : 'TXT'}
+          </Text>
         </View>
 
         <View style={styles.titleContainer}>
-          <Text style={styles.title} numberOfLines={2}>
+          <Text
+            style={[styles.title, { color: colors.textPrimary }]}
+            numberOfLines={2}
+          >
             {document.title}
           </Text>
           <View style={styles.metaRow}>
-            <Text style={styles.metaText}>{formatBytes(document.sizeBytes)}</Text>
+            <Text style={[styles.metaText, { color: colors.textSecondary }]}>
+              {formatBytes(document.sizeBytes)}
+            </Text>
             {document.pageCount ? (
               <>
-                <Text style={styles.metaDot}>•</Text>
-                <Text style={styles.metaText}>
+                <Text style={[styles.metaDot, { color: colors.textMuted }]}>
+                  •
+                </Text>
+                <Text style={[styles.metaText, { color: colors.textSecondary }]}>
                   {document.pageCount} page{document.pageCount > 1 ? 's' : ''}
                 </Text>
               </>
             ) : null}
+            <Text style={[styles.metaDot, { color: colors.textMuted }]}>•</Text>
+            <Text style={[styles.metaText, { color: colors.textMuted }]}>
+              {formatShortDate(document.createdAt)}
+            </Text>
           </View>
         </View>
 
@@ -126,20 +177,31 @@ export function DocumentCard({
             onPress={handleDeletePress}
             disabled={isDeleting}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${document.title}`}
             testID={`delete-document-${document.id}`}
           >
             {isDeleting ? (
-              <ActivityIndicator size="small" color="#EF4444" />
+              <ActivityIndicator size="small" color={colors.danger} />
             ) : (
-              <Text style={styles.deleteIconText}>🗑️</Text>
+              <AppIcon name="trash" size={16} color={colors.danger} />
             )}
           </TouchableOpacity>
         )}
       </View>
 
-      {/* Status & Error Row */}
-      <View style={styles.footerRow}>
-        <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+      {/* Status & Error / Quick Action Row */}
+      <View style={[styles.footerRow, { marginTop: spacing.md }]}>
+        <View
+          style={[
+            styles.badge,
+            {
+              backgroundColor: badge.bg,
+              borderRadius: radii.full,
+              paddingHorizontal: spacing.sm + 2,
+            },
+          ]}
+        >
           {badge.showSpinner ? (
             <ActivityIndicator
               size="small"
@@ -153,7 +215,10 @@ export function DocumentCard({
         </View>
 
         {document.status === 'FAILED' && document.errorMessage ? (
-          <Text style={styles.errorText} numberOfLines={1}>
+          <Text
+            style={[styles.errorText, { color: colors.danger }]}
+            numberOfLines={1}
+          >
             {document.errorMessage}
           </Text>
         ) : null}
@@ -162,7 +227,14 @@ export function DocumentCard({
           <View style={styles.actionsContainer}>
             {Boolean(onFlashcardsPress) && (
               <TouchableOpacity
-                style={styles.actionChip}
+                style={[
+                  styles.actionChip,
+                  {
+                    backgroundColor: colors.primarySoft,
+                    borderColor: colors.border,
+                    borderRadius: radii.sm,
+                  },
+                ]}
                 onPress={(e) => {
                   e.stopPropagation();
                   onFlashcardsPress?.();
@@ -171,13 +243,22 @@ export function DocumentCard({
                 accessibilityLabel={`Open flashcards for ${document.title}`}
                 testID={`flashcards-button-${document.id}`}
               >
-                <Text style={styles.actionChipText}>🗂️ Flashcards</Text>
+                <Text style={[styles.actionChipText, { color: colors.primary }]}>
+                  Flashcards
+                </Text>
               </TouchableOpacity>
             )}
 
             {Boolean(onQuizPress) && (
               <TouchableOpacity
-                style={[styles.actionChip, styles.quizChip]}
+                style={[
+                  styles.actionChip,
+                  {
+                    backgroundColor: colors.warningSoft,
+                    borderColor: colors.border,
+                    borderRadius: radii.sm,
+                  },
+                ]}
                 onPress={(e) => {
                   e.stopPropagation();
                   onQuizPress?.();
@@ -186,13 +267,22 @@ export function DocumentCard({
                 accessibilityLabel={`Open quiz for ${document.title}`}
                 testID={`quiz-button-${document.id}`}
               >
-                <Text style={[styles.actionChipText, styles.quizChipText]}>🎯 Quiz</Text>
+                <Text style={[styles.actionChipText, { color: colors.warning }]}>
+                  Quiz
+                </Text>
               </TouchableOpacity>
             )}
 
             {Boolean(onChatPress) && (
               <TouchableOpacity
-                style={[styles.actionChip, styles.chatChip]}
+                style={[
+                  styles.actionChip,
+                  {
+                    backgroundColor: colors.successSoft,
+                    borderColor: colors.border,
+                    borderRadius: radii.sm,
+                  },
+                ]}
                 onPress={(e) => {
                   e.stopPropagation();
                   onChatPress?.();
@@ -201,7 +291,9 @@ export function DocumentCard({
                 accessibilityLabel={`Open chat for ${document.title}`}
                 testID={`chat-button-${document.id}`}
               >
-                <Text style={[styles.actionChipText, styles.chatChipText]}>💬 Chat</Text>
+                <Text style={[styles.actionChipText, { color: colors.success }]}>
+                  Chat
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -213,33 +305,22 @@ export function DocumentCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 2,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
   iconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    backgroundColor: '#F3F4F6',
+    width: 44,
+    height: 44,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 12,
   },
-  fileIcon: {
-    fontSize: 20,
+  fileTypeLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.4,
   },
   titleContainer: {
     flex: 1,
@@ -247,40 +328,38 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#111827',
     marginBottom: 4,
+    lineHeight: 22,
   },
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
   },
   metaText: {
-    fontSize: 13,
-    color: '#6B7280',
+    fontSize: 12,
   },
   metaDot: {
     marginHorizontal: 6,
-    color: '#9CA3AF',
-    fontSize: 13,
+    fontSize: 12,
   },
   deleteButton: {
-    padding: 6,
+    minWidth: 36,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginLeft: 8,
   },
-  deleteIconText: {
-    fontSize: 16,
-  },
   footerRow: {
-    marginTop: 12,
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 6,
   },
   badgeSpinner: {
     marginRight: 4,
@@ -296,36 +375,17 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionChip: {
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
   },
   actionChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#4F46E5',
-  },
-  quizChip: {
-    backgroundColor: '#FDF2F8',
-    borderColor: '#FBCFE8',
-  },
-  quizChipText: {
-    color: '#DB2777',
-  },
-  chatChip: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
-  },
-  chatChipText: {
-    color: '#16A34A',
   },
   errorText: {
     flex: 1,
     fontSize: 12,
-    color: '#EF4444',
     marginLeft: 8,
   },
 });

@@ -14,6 +14,12 @@ import {
   useSendMessage,
 } from '../hooks/useChat';
 import { useFavoritesStore } from '../../../shared/store/favorites.store';
+import {
+  darkColors,
+  lightColors,
+  ThemeProvider,
+  useThemeStore,
+} from '../../../shared/theme';
 
 const mockUseNetworkStatus = jest.fn();
 jest.mock('../../../shared/hooks/useNetworkStatus', () => ({
@@ -415,5 +421,145 @@ describe('ChatScreen', () => {
     const offlineView = root.findByType(OfflineView);
     expect(offlineView).toBeDefined();
     expect(offlineView.props.title).toBe('Chat Offline');
+  });
+
+  it('adapts ChatScreen, MessageBubble, CitationPill, and SourceExcerptModal between light and dark themes', async () => {
+    useThemeStore.setState({ preference: 'light', isHydrated: true });
+    (useConversation as jest.Mock).mockReturnValue({
+      data: {
+        id: 'conv-123',
+        userId: 'u-1',
+        documentId: 'doc-123',
+        title: 'Cell Biology',
+        createdAt: '2026-11-17T02:00:00.000Z',
+        messages: [
+          {
+            id: 'm-1',
+            conversationId: 'conv-123',
+            role: 'USER',
+            content: 'What is mitochondria?',
+            citations: [],
+            createdAt: '2026-11-17T02:01:00.000Z',
+          },
+          {
+            id: 'm-2',
+            conversationId: 'conv-123',
+            role: 'ASSISTANT',
+            content: 'Mitochondria produce ATP.',
+            citations: [
+              {
+                chunkId: 'chunk-1',
+                page: 2,
+                excerpt: 'Mitochondria produce ATP.',
+              },
+            ],
+            createdAt: '2026-11-17T02:01:05.000Z',
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+    });
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ThemeProvider>
+          <ChatScreen
+            navigation={mockNavigation as any}
+            route={mockRoute as any}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    const lightScreen = renderer.root.findByProps({ testID: 'chat-screen' });
+    expect(lightScreen.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: lightColors.background }),
+      ]),
+    );
+
+    const citationPill = renderer.root.findByProps({
+      testID: 'citation-pill-chunk-1',
+    });
+    act(() => {
+      citationPill.props.onPress();
+    });
+
+    const lightExcerptCard = renderer.root.findByProps({
+      testID: 'source-excerpt-card',
+    });
+    expect(lightExcerptCard.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          backgroundColor: lightColors.surfaceElevated,
+        }),
+      ]),
+    );
+
+    await act(async () => {
+      await useThemeStore.getState().setThemePreference('dark');
+    });
+
+    const darkScreen = renderer.root.findByProps({ testID: 'chat-screen' });
+    expect(darkScreen.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: darkColors.background }),
+      ]),
+    );
+
+    const darkExcerptCard = renderer.root.findByProps({
+      testID: 'source-excerpt-card',
+    });
+    expect(darkExcerptCard.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          backgroundColor: darkColors.surfaceElevated,
+        }),
+      ]),
+    );
+  });
+
+  it('renders prompt suggestion chips and triggers sendMessage on press', async () => {
+    (useConversation as jest.Mock).mockReturnValue({
+      data: {
+        id: 'conv-123',
+        userId: 'u-1',
+        documentId: 'doc-123',
+        title: 'Chat',
+        createdAt: '2026-11-17T02:00:00.000Z',
+        messages: [],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+    });
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ThemeProvider>
+          <ChatScreen
+            navigation={mockNavigation as any}
+            route={mockRoute as any}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    const summarizeChip = renderer.root.findByProps({
+      testID: 'chat-prompt-chip-summarize',
+    });
+    expect(summarizeChip).toBeDefined();
+
+    await act(async () => {
+      summarizeChip.props.onPress();
+    });
+
+    expect(mockSendMessage.mutateAsync).toHaveBeenCalledWith(
+      'Summarize the core concepts and key takeaways of this course.',
+    );
   });
 });

@@ -7,6 +7,12 @@ import { ErrorView } from '../../../shared/components/ErrorView';
 import { FlashcardViewer } from '../components/FlashcardViewer';
 import { useFavoritesStore } from '../../../shared/store/favorites.store';
 import {
+  darkColors,
+  lightColors,
+  ThemeProvider,
+  useThemeStore,
+} from '../../../shared/theme';
+import {
   useFlashcards,
   useRegenerateFlashcards,
 } from '../hooks/useFlashcards';
@@ -289,5 +295,64 @@ describe('FlashcardsScreen', () => {
 
     const viewer = root.findByType(FlashcardViewer);
     expect(viewer.props.card.id).toBe('card-1');
+  });
+
+  it('adapts screen and flashcard card surfaces across light and dark themes', async () => {
+    useThemeStore.setState({ preference: 'light', isHydrated: true });
+    (useFlashcards as jest.Mock).mockReturnValue({
+      data: { documentId: 'doc-123', flashcards: mockCards },
+      isLoading: false,
+      isError: false,
+      refetch: jest.fn(),
+      isRefetching: false,
+    });
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ThemeProvider>
+          <FlashcardsScreen
+            navigation={mockNavigation as any}
+            route={mockRoute as any}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    const screenLight = renderer.root.findByProps({
+      testID: 'flashcards-screen',
+    });
+    expect(screenLight.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: lightColors.background }),
+      ]),
+    );
+
+    const cardLight = renderer.root.findByProps({ testID: 'flashcard-front' });
+    expect(cardLight.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: lightColors.surface }),
+      ]),
+    );
+
+    await act(async () => {
+      await useThemeStore.getState().setThemePreference('dark');
+    });
+
+    const screenDark = renderer.root.findByProps({
+      testID: 'flashcards-screen',
+    });
+    expect(screenDark.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: darkColors.background }),
+      ]),
+    );
+
+    const cardDark = renderer.root.findByProps({ testID: 'flashcard-front' });
+    expect(cardDark.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: darkColors.surface }),
+      ]),
+    );
   });
 });

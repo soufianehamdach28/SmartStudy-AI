@@ -6,6 +6,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import { useTheme } from '../theme';
 
 export interface LoadingViewProps {
   message?: string;
@@ -16,10 +17,33 @@ export function LoadingView({
   message = 'Loading documents...',
   style,
 }: LoadingViewProps) {
+  const { theme } = useTheme();
+  const { colors, spacing, typography } = theme;
+
   return (
-    <View style={[styles.container, style]} testID="loading-view">
-      <ActivityIndicator size="large" color="#2563EB" />
-      {Boolean(message) && <Text style={styles.message}>{message}</Text>}
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.background,
+          padding: spacing.xxl,
+        },
+        style,
+      ]}
+      testID="loading-view"
+    >
+      <ActivityIndicator size="large" color={colors.primary} />
+      {Boolean(message) && (
+        <Text
+          style={[
+            typography.body,
+            styles.message,
+            { color: colors.textSecondary, marginTop: spacing.md },
+          ]}
+        >
+          {message}
+        </Text>
+      )}
     </View>
   );
 }
@@ -29,13 +53,8 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
-    backgroundColor: '#F9FAFB',
   },
   message: {
-    marginTop: 12,
-    fontSize: 15,
-    color: '#6B7280',
     textAlign: 'center',
   },
 });

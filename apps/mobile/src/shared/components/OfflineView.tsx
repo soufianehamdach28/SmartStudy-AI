@@ -6,6 +6,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import { useTheme } from '../theme';
 
 export interface OfflineViewProps {
   title?: string;
@@ -20,21 +21,74 @@ export function OfflineView({
   onRetry,
   style,
 }: OfflineViewProps) {
+  const { theme } = useTheme();
+  const { colors, radii, spacing, typography } = theme;
+
   return (
-    <View style={[styles.container, style]} testID="offline-view">
-      <View style={styles.iconCircle}>
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.background,
+          padding: spacing.xxxl,
+        },
+        style,
+      ]}
+      testID="offline-view"
+    >
+      <View
+        style={[
+          styles.iconCircle,
+          {
+            backgroundColor: colors.warningSoft,
+            marginBottom: spacing.lg,
+          },
+        ]}
+      >
         <Text style={styles.iconText}>📡</Text>
       </View>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.message}>{message}</Text>
+      <Text
+        style={[
+          typography.sectionTitle,
+          styles.title,
+          { color: colors.warning, marginBottom: spacing.sm },
+        ]}
+      >
+        {title}
+      </Text>
+      <Text
+        style={[
+          typography.body,
+          styles.message,
+          { color: colors.textSecondary, marginBottom: spacing.xl },
+        ]}
+      >
+        {message}
+      </Text>
       {Boolean(onRetry) && (
         <TouchableOpacity
-          style={styles.retryButton}
+          style={[
+            styles.retryButton,
+            {
+              backgroundColor: colors.warning,
+              borderRadius: radii.md,
+              paddingVertical: spacing.md,
+              paddingHorizontal: spacing.xxl,
+            },
+          ]}
           onPress={onRetry}
           activeOpacity={0.8}
           testID="offline-view-retry"
         >
-          <Text style={styles.retryText}>Retry</Text>
+          <Text
+            style={[
+              typography.bodyMedium,
+              styles.retryText,
+              { color: colors.textOnPrimary },
+            ]}
+          >
+            Retry
+          </Text>
         </TouchableOpacity>
       )}
     </View>
@@ -46,44 +100,29 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 32,
-    backgroundColor: '#F9FAFB',
   },
   iconCircle: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#FEF3C7', // Amber-100
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 16,
   },
   iconText: {
     fontSize: 28,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#92400E', // Amber-800
     textAlign: 'center',
-    marginBottom: 8,
   },
   message: {
-    fontSize: 14,
-    color: '#6B7280',
     textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 20,
   },
   retryButton: {
-    backgroundColor: '#D97706', // Amber-600
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   retryText: {
-    color: '#FFFFFF',
-    fontSize: 15,
     fontWeight: '600',
   },
 });

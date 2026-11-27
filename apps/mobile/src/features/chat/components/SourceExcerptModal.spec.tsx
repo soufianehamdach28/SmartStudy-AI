@@ -85,6 +85,7 @@ describe('SourceExcerptModal', () => {
   });
 
   it('calls Clipboard.setString and displays Copied state when copy button is pressed', () => {
+    jest.useFakeTimers();
     let renderer: ReactTestRenderer.ReactTestRenderer | undefined;
 
     act(() => {
@@ -108,5 +109,10 @@ describe('SourceExcerptModal', () => {
 
     const allText = root.findAllByType(Text).map((t) => t.props.children).flat().join(' ');
     expect(allText).toContain('Copied');
+
+    act(() => {
+      jest.runAllTimers();
+    });
+    jest.useRealTimers();
   });
 });

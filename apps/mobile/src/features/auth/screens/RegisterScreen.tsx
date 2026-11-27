@@ -4,22 +4,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import { registerRequestSchema } from '@smartstudy/shared';
 import type { AuthNavigationProp } from '../../../app/navigation/types';
 import { saveTokens } from '../../../shared/lib/token-storage';
+import { useTheme } from '../../../shared/theme';
 import { parseAuthErrorMessage, registerUser } from '../api/auth.api';
 import { useAuthStore } from '../store/auth.store';
 import { AuthLink, PrimaryButton } from './components/AuthButton';
 import { AuthInput, type AuthInputRef } from './components/AuthInput';
 import { AuthLayout } from './components/AuthLayout';
-import { colors } from './components/theme';
 
 type Errors = { email?: string; password?: string };
-
-const LEVELS = [
-  { label: 'Weak', color: '#D92D20' },
-  { label: 'Weak', color: '#D92D20' },
-  { label: 'Okay', color: '#B45309' },
-  { label: 'Good', color: '#4D7C0F' },
-  { label: 'Strong', color: '#15803D' },
-];
 
 function getStrength(password: string): number {
   let score = 0;
@@ -31,10 +23,21 @@ function getStrength(password: string): number {
 }
 
 function StrengthMeter({ password }: { password: string }) {
+  const { theme } = useTheme();
+  const { colors } = theme;
+
   if (!password) return null;
 
+  const levels = [
+    { label: 'Weak', color: colors.danger },
+    { label: 'Weak', color: colors.danger },
+    { label: 'Okay', color: colors.warning },
+    { label: 'Good', color: colors.primary },
+    { label: 'Strong', color: colors.success },
+  ];
+
   const score = getStrength(password);
-  const level = LEVELS[score];
+  const level = levels[score];
 
   return (
     <View style={styles.meter} testID="strength-meter">
@@ -59,6 +62,8 @@ function StrengthMeter({ password }: { password: string }) {
 export function RegisterScreen() {
   const navigation = useNavigation<AuthNavigationProp>();
   const setAuth = useAuthStore((state) => state.setAuth);
+  const { theme } = useTheme();
+  const { colors, radii } = theme;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -117,8 +122,20 @@ export function RegisterScreen() {
       }
     >
       {serverError ? (
-        <View style={styles.serverError} accessibilityRole="alert">
-          <Text style={styles.serverErrorText}>{serverError}</Text>
+        <View
+          style={[
+            styles.serverError,
+            {
+              backgroundColor: colors.dangerSoft,
+              borderColor: colors.danger,
+              borderRadius: radii.md,
+            },
+          ]}
+          accessibilityRole="alert"
+        >
+          <Text style={[styles.serverErrorText, { color: colors.danger }]}>
+            {serverError}
+          </Text>
         </View>
       ) : null}
 
@@ -179,16 +196,12 @@ export function RegisterScreen() {
 
 const styles = StyleSheet.create({
   serverError: {
-    backgroundColor: '#FEE2E2',
     borderWidth: 1,
-    borderColor: '#FCA5A5',
-    borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     marginBottom: 16,
   },
   serverErrorText: {
-    color: '#B91C1C',
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',

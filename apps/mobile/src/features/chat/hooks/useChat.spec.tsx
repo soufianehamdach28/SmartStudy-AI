@@ -3,6 +3,7 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   useConversation,
+  useConversations,
   useCreateConversation,
   useDeleteConversation,
   useDocumentConversations,
@@ -174,6 +175,48 @@ describe('useChat hooks', () => {
       expect(updated.messages).toHaveLength(2);
       expect(updated.messages[0].id).toBe('msg-u');
       expect(updated.messages[1].id).toBe('msg-a');
+    });
+  });
+
+  describe('useConversations', () => {
+    it('fetches all conversations across documents', async () => {
+      const mockList = {
+        items: [
+          {
+            id: 'conv-1',
+            userId: 'user-1',
+            documentId: 'doc-1',
+            title: 'Chat 1',
+            createdAt: '2026-11-17T02:00:00.000Z',
+          },
+        ],
+        total: 1,
+        page: 1,
+        limit: 50,
+        totalPages: 1,
+      };
+      (fetchConversations as jest.Mock).mockResolvedValueOnce(mockList);
+
+      let hookValue: any;
+      function TestComponent() {
+        hookValue = useConversations(1, 50);
+        return null;
+      }
+
+      await act(async () => {
+        ReactTestRenderer.create(
+          <QueryClientProvider client={queryClient}>
+            <TestComponent />
+          </QueryClientProvider>,
+        );
+      });
+
+      await act(async () => {
+        await new Promise<void>((resolve) => setTimeout(resolve, 50));
+      });
+
+      expect(fetchConversations).toHaveBeenCalledWith(undefined, 1, 50);
+      expect(hookValue.data).toEqual(mockList);
     });
   });
 

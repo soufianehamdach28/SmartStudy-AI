@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import type { Flashcard } from '@smartstudy/shared';
+import { useTheme } from '../../../shared/theme';
 
 interface FlashcardViewerProps {
   card: Flashcard;
@@ -14,8 +15,14 @@ interface FlashcardViewerProps {
   onFlip: () => void;
 }
 
-export function FlashcardViewer({ card, isFlipped, onFlip }: FlashcardViewerProps) {
+export function FlashcardViewer({
+  card,
+  isFlipped,
+  onFlip,
+}: FlashcardViewerProps) {
   const animatedValue = useRef(new Animated.Value(0)).current;
+  const { theme } = useTheme();
+  const { colors, radii, shadows } = theme;
 
   useEffect(() => {
     Animated.spring(animatedValue, {
@@ -55,43 +62,93 @@ export function FlashcardViewer({ card, isFlipped, onFlip }: FlashcardViewerProp
     >
       {/* Front Card (Question) */}
       <Animated.View
-        style={[styles.card, styles.cardFront, frontAnimatedStyle]}
+        style={[
+          styles.card,
+          shadows.md,
+          {
+            backgroundColor: colors.surface,
+            borderColor: colors.borderStrong,
+            borderRadius: radii.xl,
+          },
+          frontAnimatedStyle,
+        ]}
         testID="flashcard-front"
       >
         <View style={styles.cardHeader}>
-          <View style={styles.questionBadge}>
-            <Text style={styles.questionBadgeText}>QUESTION</Text>
+          <View
+            style={[
+              styles.badge,
+              {
+                backgroundColor: colors.primarySoft,
+                borderRadius: radii.full,
+              },
+            ]}
+          >
+            <Text style={[styles.badgeText, { color: colors.primary }]}>
+              QUESTION
+            </Text>
           </View>
-          <Text style={styles.flipHint}>Tap to reveal answer ↻</Text>
+          <Text style={[styles.flipHint, { color: colors.textMuted }]}>
+            Tap to reveal answer ↻
+          </Text>
         </View>
 
         <View style={styles.contentContainer}>
-          <Text style={styles.questionText}>{card.front}</Text>
+          <Text style={[styles.questionText, { color: colors.textPrimary }]}>
+            {card.front}
+          </Text>
         </View>
 
         <View style={styles.cardFooter}>
-          <Text style={styles.footerNote}>Question side</Text>
+          <Text style={[styles.footerNote, { color: colors.textMuted }]}>
+            Question side
+          </Text>
         </View>
       </Animated.View>
 
       {/* Back Card (Answer) */}
       <Animated.View
-        style={[styles.card, styles.cardBack, backAnimatedStyle]}
+        style={[
+          styles.card,
+          shadows.md,
+          {
+            backgroundColor: colors.surfaceElevated,
+            borderColor: colors.success,
+            borderRadius: radii.xl,
+          },
+          backAnimatedStyle,
+        ]}
         testID="flashcard-back"
       >
         <View style={styles.cardHeader}>
-          <View style={styles.answerBadge}>
-            <Text style={styles.answerBadgeText}>ANSWER</Text>
+          <View
+            style={[
+              styles.badge,
+              {
+                backgroundColor: colors.successSoft,
+                borderRadius: radii.full,
+              },
+            ]}
+          >
+            <Text style={[styles.badgeText, { color: colors.success }]}>
+              ANSWER
+            </Text>
           </View>
-          <Text style={styles.flipHint}>Tap to view question ↻</Text>
+          <Text style={[styles.flipHint, { color: colors.textMuted }]}>
+            Tap to view question ↻
+          </Text>
         </View>
 
         <View style={styles.contentContainer}>
-          <Text style={styles.answerText}>{card.back}</Text>
+          <Text style={[styles.answerText, { color: colors.textPrimary }]}>
+            {card.back}
+          </Text>
         </View>
 
         <View style={styles.cardFooter}>
-          <Text style={styles.footerNote}>Answer side</Text>
+          <Text style={[styles.footerNote, { color: colors.textMuted }]}>
+            Answer side
+          </Text>
         </View>
       </Animated.View>
     </TouchableOpacity>
@@ -109,58 +166,27 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: '100%',
     height: '100%',
-    borderRadius: 20,
     padding: 24,
+    borderWidth: 1.5,
     justifyContent: 'space-between',
     backfaceVisibility: 'hidden',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 5,
-  },
-  cardFront: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: '#E0E7FF',
-  },
-  cardBack: {
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1.5,
-    borderColor: '#BBF7D0',
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  questionBadge: {
-    backgroundColor: '#EEF2FF',
+  badge: {
     paddingHorizontal: 12,
     paddingVertical: 4,
-    borderRadius: 12,
   },
-  questionBadgeText: {
+  badgeText: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#4F46E5',
-    letterSpacing: 0.5,
-  },
-  answerBadge: {
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  answerBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#15803D',
     letterSpacing: 0.5,
   },
   flipHint: {
     fontSize: 12,
-    color: '#94A3B8',
     fontStyle: 'italic',
   },
   contentContainer: {
@@ -172,14 +198,12 @@ const styles = StyleSheet.create({
   questionText: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#0F172A',
     textAlign: 'center',
     lineHeight: 30,
   },
   answerText: {
     fontSize: 18,
     fontWeight: '500',
-    color: '#1E293B',
     textAlign: 'center',
     lineHeight: 28,
   },
@@ -188,6 +212,5 @@ const styles = StyleSheet.create({
   },
   footerNote: {
     fontSize: 12,
-    color: '#94A3B8',
   },
 });

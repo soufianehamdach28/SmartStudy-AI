@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   ScrollView,
   StyleSheet,
@@ -11,9 +12,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AppStackParamList } from '../../../app/navigation/types';
 import type { QuizAttemptResponse } from '@smartstudy/shared';
-import { EmptyView } from '../../../shared/components/EmptyView';
-import { ErrorView } from '../../../shared/components/ErrorView';
-import { LoadingView } from '../../../shared/components/LoadingView';
+import {
+  AppCard,
+  AppHeader,
+  EmptyView,
+  ErrorView,
+  LoadingView,
+  OfflineView,
+} from '../../../shared/components';
+import { useNetworkStatus } from '../../../shared/hooks/useNetworkStatus';
+import { useTheme } from '../../../shared/theme';
 import { parseQuizErrorMessage } from '../api/quiz.api';
 import { QuizOptionCard } from '../components/QuizOptionCard';
 import { ScoreReviewModal } from '../components/ScoreReviewModal';
@@ -34,6 +42,9 @@ export function QuizScreen({ route, navigation }: Props) {
     useDocumentQuiz(documentId);
   const generateNewMutation = useGenerateNewQuiz(documentId);
   const submitMutation = useSubmitQuizAttempt();
+  const { isOffline } = useNetworkStatus();
+  const { theme } = useTheme();
+  const { colors, radii } = theme;
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<string, number>>({});
@@ -66,6 +77,14 @@ export function QuizScreen({ route, navigation }: Props) {
 
   const handleSubmit = async () => {
     if (!quiz) return;
+
+    if (isOffline) {
+      Alert.alert(
+        'Offline',
+        'You are currently offline. Please reconnect and try again.',
+      );
+      return;
+    }
 
     // Check for unanswered questions
     const unansweredCount = questions.filter(
@@ -108,6 +127,14 @@ export function QuizScreen({ route, navigation }: Props) {
   };
 
   const handleGenerateNew = async () => {
+    if (isOffline) {
+      Alert.alert(
+        'Offline',
+        'You are currently offline. Please reconnect and try again.',
+      );
+      return;
+    }
+
     try {
       await generateNewMutation.mutateAsync(5);
       handleResetQuiz();
@@ -122,41 +149,62 @@ export function QuizScreen({ route, navigation }: Props) {
     generateNewMutation.isPending ||
     submitMutation.isPending;
 
-  const currentSelection = currentQuestion ? selectedAnswers[currentQuestion.id] : undefined;
+  const currentSelection = currentQuestion
+    ? selectedAnswers[currentQuestion.id]
+    : undefined;
   const progressPercent =
-    totalQuestions > 0 ? Math.round(((currentIndex + 1) / totalQuestions) * 100) : 0;
+    totalQuestions > 0
+      ? Math.round(((currentIndex + 1) / totalQuestions) * 100)
+      : 0;
   const answeredCount = Object.keys(selectedAnswers).length;
+  const prevButtonTextColor =
+    currentIndex === 0 ? colors.textMuted : colors.textPrimary;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: colors.background }]}
+      edges={['top', 'bottom']}
+      testID="quiz-screen"
+    >
       {/* Top App Bar */}
-      <View style={styles.appBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Text style={styles.backButtonText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.appBarTitle} numberOfLines={1}>
-          {documentTitle}
-        </Text>
-        <TouchableOpacity
-          onPress={handleGenerateNew}
-          disabled={isWorking}
-          style={styles.appBarAction}
-          accessibilityRole="button"
-          accessibilityLabel="Generate new quiz"
-        >
-          <Text style={styles.appBarActionText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+      <AppHeader
+        title={documentTitle}
+        subtitle="Practice Quiz"
+        onBack={() => navigation.goBack()}
+        rightActions={
+          <TouchableOpacity
+            onPress={handleGenerateNew}
+            disabled={isWorking}
+            style={styles.appBarAction}
+            accessibilityRole="button"
+            accessibilityLabel="Generate new quiz"
+          >
+            {generateNewMutation.isPending ? (
+              <ActivityIndicator size="small" color={colors.primary} />
+            ) : (
+              <Text style={[styles.appBarActionText, { color: colors.primary }]}>
+                ↻
+              </Text>
+            )}
+          </TouchableOpacity>
+        }
+        testID="quiz-header"
+      />
 
       {/* Mandatory AI Disclaimer Notice (Security Rule #12) */}
-      <View style={styles.disclaimerBanner} testID="ai-disclaimer-banner">
+      <View
+        style={[
+          styles.disclaimerBanner,
+          {
+            backgroundColor: colors.warningSoft,
+            borderColor: colors.warning,
+            borderRadius: radii.md,
+          },
+        ]}
+        testID="ai-disclaimer-banner"
+      >
         <Text style={styles.disclaimerIcon}>⚠️</Text>
-        <Text style={styles.disclaimerText}>
+        <Text style={[styles.disclaimerText, { color: colors.warning }]}>
           <Text style={styles.disclaimerBold}>AI answers may be incorrect.</Text>{' '}
           Verify answers against your study material.
         </Text>
@@ -166,7 +214,22 @@ export function QuizScreen({ route, navigation }: Props) {
       {isWorking && !quiz ? (
         <LoadingView message="Preparing quiz with AI..." />
       ) : isError ? (
-        <ErrorView message={parseQuizErrorMessage(error)} onRetry={refetch} />
+        isOffline ? (
+          <OfflineView
+            title="Quiz Offline"
+            message="Cannot load quiz while offline. Please check your connection."
+            onRetry={() => {
+              refetch();
+            }}
+          />
+        ) : (
+          <ErrorView
+            message={parseQuizErrorMessage(error)}
+            onRetry={() => {
+              refetch();
+            }}
+          />
+        )
       ) : totalQuestions === 0 ? (
         <EmptyView
           title="No quiz available"
@@ -179,16 +242,31 @@ export function QuizScreen({ route, navigation }: Props) {
           {/* Progress Header */}
           <View style={styles.progressHeader}>
             <View style={styles.progressRow}>
-              <Text style={styles.progressCountText}>
+              <Text
+                style={[styles.progressCountText, { color: colors.textPrimary }]}
+              >
                 Question {currentIndex + 1} of {totalQuestions}
               </Text>
-              <Text style={styles.progressAnsweredText}>
+              <Text
+                style={[styles.progressAnsweredText, { color: colors.primary }]}
+              >
                 {answeredCount}/{totalQuestions} answered
               </Text>
             </View>
-            <View style={styles.progressBarTrack}>
+            <View
+              style={[
+                styles.progressBarTrack,
+                { backgroundColor: colors.border },
+              ]}
+            >
               <View
-                style={[styles.progressBarFill, { width: `${progressPercent}%` }]}
+                style={[
+                  styles.progressBarFill,
+                  {
+                    width: `${progressPercent}%`,
+                    backgroundColor: colors.primary,
+                  },
+                ]}
                 testID="quiz-progress-bar"
               />
             </View>
@@ -200,9 +278,11 @@ export function QuizScreen({ route, navigation }: Props) {
             contentContainerStyle={styles.questionContent}
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.questionCard}>
-              <Text style={styles.questionPrompt}>{currentQuestion.prompt}</Text>
-            </View>
+            <AppCard variant="elevated" style={styles.questionCard}>
+              <Text style={[styles.questionPrompt, { color: colors.textPrimary }]}>
+                {currentQuestion.prompt}
+              </Text>
+            </AppCard>
 
             <View style={styles.optionsList}>
               {currentQuestion.options.map((option, idx) => (
@@ -218,11 +298,21 @@ export function QuizScreen({ route, navigation }: Props) {
           </ScrollView>
 
           {/* Navigation & Submit Controls */}
-          <View style={styles.footerControls}>
+          <View
+            style={[
+              styles.footerControls,
+              { backgroundColor: colors.background },
+            ]}
+          >
             <TouchableOpacity
               style={[
                 styles.navButton,
                 styles.navButtonSecondary,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderRadius: radii.lg,
+                },
                 currentIndex === 0 && styles.navButtonDisabled,
               ]}
               onPress={handlePrev}
@@ -233,10 +323,10 @@ export function QuizScreen({ route, navigation }: Props) {
               <Text
                 style={[
                   styles.navButtonSecondaryText,
-                  currentIndex === 0 && styles.navButtonDisabledText,
+                  { color: prevButtonTextColor },
                 ]}
               >
-                ← Prev
+                ← Previous
               </Text>
             </TouchableOpacity>
 
@@ -244,27 +334,65 @@ export function QuizScreen({ route, navigation }: Props) {
               <TouchableOpacity
                 style={[
                   styles.navButton,
-                  styles.submitButton,
+                  {
+                    backgroundColor: colors.success,
+                    borderRadius: radii.lg,
+                  },
                   submitMutation.isPending && styles.navButtonDisabled,
                 ]}
                 onPress={handleSubmit}
                 disabled={submitMutation.isPending}
                 accessibilityRole="button"
-                accessibilityLabel="Submit quiz answers"
+                accessibilityLabel="Submit quiz"
                 testID="submit-quiz-button"
               >
-                <Text style={styles.submitButtonText}>
-                  {submitMutation.isPending ? 'Grading...' : 'Submit Quiz ✓'}
-                </Text>
+                {submitMutation.isPending ? (
+                  <View style={styles.submitPendingRow}>
+                    <ActivityIndicator
+                      size="small"
+                      color={colors.textOnPrimary}
+                    />
+                    <Text
+                      style={[
+                        styles.submitButtonText,
+                        { color: colors.textOnPrimary },
+                      ]}
+                    >
+                      Grading...
+                    </Text>
+                  </View>
+                ) : (
+                  <Text
+                    style={[
+                      styles.submitButtonText,
+                      { color: colors.textOnPrimary },
+                    ]}
+                  >
+                    Submit Quiz ✓
+                  </Text>
+                )}
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
-                style={[styles.navButton, styles.navButtonPrimary]}
+                style={[
+                  styles.navButton,
+                  {
+                    backgroundColor: colors.primary,
+                    borderRadius: radii.lg,
+                  },
+                ]}
                 onPress={handleNext}
                 accessibilityRole="button"
                 accessibilityLabel="Next question"
               >
-                <Text style={styles.navButtonPrimaryText}>Next →</Text>
+                <Text
+                  style={[
+                    styles.navButtonPrimaryText,
+                    { color: colors.textOnPrimary },
+                  ]}
+                >
+                  Next →
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -286,56 +414,25 @@ export function QuizScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  appBar: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  backButton: {
-    paddingVertical: 8,
-    paddingRight: 12,
-  },
-  backButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#4F46E5',
-  },
-  appBarTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-    textAlign: 'center',
-    marginHorizontal: 8,
   },
   appBarAction: {
-    minWidth: 40,
-    alignItems: 'flex-end',
-    paddingVertical: 4,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   appBarActionText: {
     fontSize: 20,
-    color: '#4F46E5',
     fontWeight: '600',
   },
   disclaimerBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 8,
     marginHorizontal: 16,
     marginTop: 10,
-    borderRadius: 8,
   },
   disclaimerIcon: {
     fontSize: 14,
@@ -344,7 +441,6 @@ const styles = StyleSheet.create({
   disclaimerText: {
     flex: 1,
     fontSize: 12,
-    color: '#92400E',
     lineHeight: 16,
   },
   disclaimerBold: {
@@ -367,22 +463,18 @@ const styles = StyleSheet.create({
   progressCountText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1E293B',
   },
   progressAnsweredText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#6366F1',
   },
   progressBarTrack: {
     height: 6,
-    backgroundColor: '#E2E8F0',
     borderRadius: 3,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#4F46E5',
     borderRadius: 3,
   },
   questionScroll: {
@@ -393,22 +485,12 @@ const styles = StyleSheet.create({
     paddingBottom: 24,
   },
   questionCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
     padding: 20,
     marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 6,
-    elevation: 2,
   },
   questionPrompt: {
     fontSize: 18,
     fontWeight: '600',
-    color: '#0F172A',
     lineHeight: 26,
   },
   optionsList: {
@@ -418,45 +500,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
     paddingVertical: 14,
-    backgroundColor: '#F8FAFC',
   },
   navButton: {
     flex: 1,
+    minHeight: 48,
     paddingVertical: 14,
-    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   navButtonSecondary: {
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
   },
   navButtonSecondaryText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#334155',
-  },
-  navButtonPrimary: {
-    backgroundColor: '#4F46E5',
   },
   navButtonPrimaryText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#FFFFFF',
   },
-  submitButton: {
-    backgroundColor: '#16A34A',
+  submitPendingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   submitButtonText: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
   navButtonDisabled: {
     opacity: 0.4,
-  },
-  navButtonDisabledText: {
-    color: '#94A3B8',
   },
 });

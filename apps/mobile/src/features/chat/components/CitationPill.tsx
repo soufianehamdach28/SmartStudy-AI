@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity } from 'react-native';
 import type { Citation } from '@smartstudy/shared';
+import { useTheme } from '../../../shared/theme';
 
 export interface CitationPillProps {
   citation: Citation;
@@ -8,9 +9,19 @@ export interface CitationPillProps {
 }
 
 export function CitationPill({ citation, onPress }: CitationPillProps) {
+  const { theme } = useTheme();
+  const { colors, radii } = theme;
+
   return (
     <TouchableOpacity
-      style={styles.pill}
+      style={[
+        styles.pill,
+        {
+          backgroundColor: colors.primarySoft,
+          borderColor: colors.primary,
+          borderRadius: radii.full,
+        },
+      ]}
       onPress={() => onPress?.(citation)}
       activeOpacity={0.7}
       accessibilityRole="button"
@@ -19,8 +30,10 @@ export function CitationPill({ citation, onPress }: CitationPillProps) {
       testID={`citation-pill-${citation.chunkId}`}
     >
       <Text style={styles.icon}>📄</Text>
-      <Text style={styles.pageText}>{`Page ${citation.page}`}</Text>
-      <Text style={styles.chevron}>›</Text>
+      <Text style={[styles.pageText, { color: colors.primary }]}>
+        {`Page ${citation.page}`}
+      </Text>
+      <Text style={[styles.chevron, { color: colors.primary }]}>›</Text>
     </TouchableOpacity>
   );
 }
@@ -29,10 +42,7 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#EEF2FF',
-    borderColor: '#C7D2FE',
     borderWidth: 1,
-    borderRadius: 14,
     paddingHorizontal: 10,
     paddingVertical: 5,
     marginRight: 6,
@@ -45,12 +55,10 @@ const styles = StyleSheet.create({
   pageText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#4338CA',
   },
   chevron: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#6366F1',
     marginLeft: 4,
     lineHeight: 14,
   },

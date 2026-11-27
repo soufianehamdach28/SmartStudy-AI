@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useTheme } from '../../../shared/theme';
 
 interface QuizOptionCardProps {
   label: string;
@@ -7,6 +8,7 @@ interface QuizOptionCardProps {
   isSelected: boolean;
   onSelect: () => void;
   disabled?: boolean;
+  testID?: string;
 }
 
 export function QuizOptionCard({
@@ -15,7 +17,16 @@ export function QuizOptionCard({
   isSelected,
   onSelect,
   disabled = false,
+  testID,
 }: QuizOptionCardProps) {
+  const { theme } = useTheme();
+  const { colors, radii, shadows } = theme;
+
+  const cardBg = isSelected ? colors.primarySoft : colors.surface;
+  const cardBorder = isSelected ? colors.primary : colors.border;
+  const badgeBg = isSelected ? colors.primary : colors.surfaceSecondary;
+  const badgeTextColor = isSelected ? colors.textOnPrimary : colors.textSecondary;
+
   return (
     <TouchableOpacity
       activeOpacity={0.7}
@@ -23,20 +34,31 @@ export function QuizOptionCard({
       disabled={disabled}
       style={[
         styles.card,
-        isSelected && styles.cardSelected,
+        {
+          backgroundColor: cardBg,
+          borderColor: cardBorder,
+          borderRadius: radii.lg,
+          ...shadows.sm,
+        },
         disabled && styles.cardDisabled,
       ]}
       accessibilityRole="radio"
-      accessibilityState={{ selected: isSelected }}
+      accessibilityState={{ checked: isSelected, disabled }}
       accessibilityLabel={`Option ${label}: ${optionText}`}
-      testID={`quiz-option-${label}`}
+      testID={testID ?? `quiz-option-${label}`}
     >
-      <View style={[styles.badge, isSelected && styles.badgeSelected]}>
-        <Text style={[styles.badgeText, isSelected && styles.badgeTextSelected]}>
+      <View style={[styles.badge, { backgroundColor: badgeBg }]}>
+        <Text style={[styles.badgeText, { color: badgeTextColor }]}>
           {label}
         </Text>
       </View>
-      <Text style={[styles.optionText, isSelected && styles.optionTextSelected]}>
+      <Text
+        style={[
+          styles.optionText,
+          { color: colors.textPrimary },
+          isSelected && styles.optionTextSelected,
+        ]}
+      >
         {optionText}
       </Text>
     </TouchableOpacity>
@@ -47,21 +69,9 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
     padding: 16,
     marginBottom: 12,
     borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  cardSelected: {
-    borderColor: '#4F46E5',
-    backgroundColor: '#EEF2FF',
   },
   cardDisabled: {
     opacity: 0.7,
@@ -70,30 +80,20 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
   },
-  badgeSelected: {
-    backgroundColor: '#4F46E5',
-  },
   badgeText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#475569',
-  },
-  badgeTextSelected: {
-    color: '#FFFFFF',
   },
   optionText: {
     flex: 1,
     fontSize: 15,
-    color: '#1E293B',
     lineHeight: 22,
   },
   optionTextSelected: {
-    color: '#312E81',
     fontWeight: '600',
   },
 });

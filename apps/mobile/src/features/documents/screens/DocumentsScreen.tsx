@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
+  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -10,13 +11,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { EmptyView } from '../../../shared/components/EmptyView';
-import { ErrorView } from '../../../shared/components/ErrorView';
-import { LoadingView } from '../../../shared/components/LoadingView';
-import { OfflineView } from '../../../shared/components/OfflineView';
-import { useNetworkStatus } from '../../../shared/hooks/useNetworkStatus';
+import type { DocumentResponse } from '@smartstudy/shared';
 import type { AppNavigationProp } from '../../../app/navigation/types';
-import { useAuthStore } from '../../auth/store/auth.store';
+import {
+  AppInput,
+  AppText,
+  EmptyView,
+  ErrorView,
+  LoadingView,
+  OfflineView,
+} from '../../../shared/components';
+import { useNetworkStatus } from '../../../shared/hooks/useNetworkStatus';
+import { useTheme } from '../../../shared/theme';
 import { parseDocumentErrorMessage } from '../api/documents.api';
 import { DocumentCard } from '../components/DocumentCard';
 import { UploadProgressModal } from '../components/UploadProgressModal';
@@ -26,13 +32,21 @@ import {
   useUploadDocument,
 } from '../hooks/useDocuments';
 import { pickCourseDocument } from '../lib/document-picker';
-import type { DocumentResponse } from '@smartstudy/shared';
+
+export type StatusFilter = 'ALL' | 'READY' | 'PROCESSING' | 'FAILED';
+
+const FILTER_CHIPS: ReadonlyArray<{ key: StatusFilter; label: string }> = [
+  { key: 'ALL', label: 'All' },
+  { key: 'READY', label: 'Ready' },
+  { key: 'PROCESSING', label: 'Processing' },
+  { key: 'FAILED', label: 'Failed' },
+];
 
 export function DocumentsScreen() {
   const navigation = useNavigation<AppNavigationProp>();
-  const logout = useAuthStore((state) => state.logout);
-  const user = useAuthStore((state) => state.user);
   const { isOffline } = useNetworkStatus();
+  const { theme } = useTheme();
+  const { colors, radii, spacing } = theme;
 
   const {
     data,
@@ -49,6 +63,36 @@ export function DocumentsScreen() {
   const [uploadModalVisible, setUploadModalVisible] = useState(false);
   const [uploadingFileName, setUploadingFileName] = useState('');
   const [uploadPercent, setUploadPercent] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+
+  const documents = useMemo(() => data?.items ?? [], [data?.items]);
+
+  const filteredDocuments = useMemo(() => {
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+
+    return documents.filter((doc) => {
+      const matchesSearch =
+        normalizedQuery.length === 0 ||
+        doc.title.toLowerCase().includes(normalizedQuery);
+
+      if (!matchesSearch) {
+        return false;
+      }
+
+      switch (statusFilter) {
+        case 'READY':
+          return doc.status === 'READY';
+        case 'PROCESSING':
+          return doc.status === 'UPLOADED' || doc.status === 'PROCESSING';
+        case 'FAILED':
+          return doc.status === 'FAILED';
+        case 'ALL':
+        default:
+          return true;
+      }
+    });
+  }, [documents, searchQuery, statusFilter]);
 
   const handlePickAndUpload = async () => {
     if (isOffline) {
@@ -69,7 +113,7 @@ export function DocumentsScreen() {
       setUploadPercent(0);
       setUploadModalVisible(true);
 
-      await uploadMutation.mutateAsync({
+      const uploaded = await uploadMutation.mutateAsync({
         file: {
           uri: file.uri,
           name: file.name,
@@ -81,6 +125,12 @@ export function DocumentsScreen() {
       });
 
       setUploadModalVisible(false);
+      if (uploaded?.document) {
+        navigation.navigate('DocumentDetail', {
+          documentId: uploaded.document.id,
+          documentTitle: uploaded.document.title,
+        });
+      }
     } catch (err) {
       setUploadModalVisible(false);
       const friendlyMessage = parseDocumentErrorMessage(err);
@@ -95,6 +145,11 @@ export function DocumentsScreen() {
       const friendlyMessage = parseDocumentErrorMessage(err);
       Alert.alert('Delete Failed', friendlyMessage);
     }
+  };
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('ALL');
   };
 
   const renderContent = () => {
@@ -120,13 +175,11 @@ export function DocumentsScreen() {
       );
     }
 
-    const documents = data?.items ?? [];
-
     if (documents.length === 0) {
       return (
         <EmptyView
           title="No courses yet"
-          description="Import your first PDF or TXT course document to generate summaries, flashcards, quizzes, and chat with AI."
+          description="Import your first PDF or TXT course document (up to 10 MB) to generate summaries, flashcards, quizzes, and chat with AI."
           actionLabel="Import Course"
           onAction={handlePickAndUpload}
         />
@@ -134,106 +187,190 @@ export function DocumentsScreen() {
     }
 
     return (
-      <FlatList<DocumentResponse>
-        data={documents}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <DocumentCard
-            document={item}
-            onPress={() => {
-              if (item.status === 'READY') {
-                navigation.navigate('DocumentSummary', {
-                  documentId: item.id,
-                  documentTitle: item.title,
-                });
-              } else if (item.status === 'FAILED') {
-                Alert.alert(
-                  'Processing Failed',
-                  item.errorMessage ?? 'This document could not be processed.',
-                );
-              } else {
-                Alert.alert(
-                  'Processing Document',
-                  'This document is still being extracted. Please wait a moment.',
-                );
-              }
-            }}
-            onFlashcardsPress={() => {
-              if (item.status === 'READY') {
-                navigation.navigate('Flashcards', {
-                  documentId: item.id,
-                  documentTitle: item.title,
-                });
-              }
-            }}
-            onQuizPress={() => {
-              if (item.status === 'READY') {
-                navigation.navigate('Quiz', {
-                  documentId: item.id,
-                  documentTitle: item.title,
-                });
-              }
-            }}
-            onChatPress={() => {
-              if (item.status === 'READY') {
-                navigation.navigate('Chat', {
-                  documentId: item.id,
-                  documentTitle: item.title,
-                });
-              }
-            }}
-            onDelete={() => handleDelete(item.id)}
-            isDeleting={deleteMutation.isPending && deleteMutation.variables === item.id}
+      <View style={styles.content}>
+        <View
+          style={[
+            styles.controlsContainer,
+            {
+              paddingHorizontal: spacing.lg,
+              paddingTop: spacing.md,
+              paddingBottom: spacing.sm,
+            },
+          ]}
+        >
+          <AppInput
+            placeholder="Search documents by title..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            leftIcon="search"
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            testID="library-search-input"
+          />
+
+          <View
+            style={[
+              styles.filtersRow,
+              { marginTop: spacing.sm, gap: spacing.sm },
+            ]}
+          >
+            {FILTER_CHIPS.map((chip) => {
+              const isSelected = statusFilter === chip.key;
+              return (
+                <Pressable
+                  key={chip.key}
+                  onPress={() => setStatusFilter(chip.key)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  testID={`library-filter-${chip.key}`}
+                  style={[
+                    styles.filterChip,
+                    {
+                      borderRadius: radii.full,
+                      backgroundColor: isSelected
+                        ? colors.primary
+                        : colors.surface,
+                      borderColor: isSelected
+                        ? colors.primary
+                        : colors.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      {
+                        color: isSelected
+                          ? colors.textOnPrimary
+                          : colors.textSecondary,
+                      },
+                    ]}
+                  >
+                    {chip.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {filteredDocuments.length === 0 ? (
+          <EmptyView
+            title="No matching documents"
+            description="Try adjusting your search query or status filter."
+            actionLabel="Reset filters"
+            onAction={handleResetFilters}
+          />
+        ) : (
+          <FlatList<DocumentResponse>
+            data={filteredDocuments}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <DocumentCard
+                document={item}
+                onPress={() => {
+                  navigation.navigate('DocumentDetail', {
+                    documentId: item.id,
+                    documentTitle: item.title,
+                  });
+                }}
+                onFlashcardsPress={() => {
+                  if (item.status === 'READY') {
+                    navigation.navigate('Flashcards', {
+                      documentId: item.id,
+                      documentTitle: item.title,
+                    });
+                  }
+                }}
+                onQuizPress={() => {
+                  if (item.status === 'READY') {
+                    navigation.navigate('Quiz', {
+                      documentId: item.id,
+                      documentTitle: item.title,
+                    });
+                  }
+                }}
+                onChatPress={() => {
+                  if (item.status === 'READY') {
+                    navigation.navigate('Chat', {
+                      documentId: item.id,
+                      documentTitle: item.title,
+                    });
+                  }
+                }}
+                onDelete={() => handleDelete(item.id)}
+                isDeleting={
+                  deleteMutation.isPending &&
+                  deleteMutation.variables === item.id
+                }
+              />
+            )}
+            contentContainerStyle={[
+              styles.listContent,
+              { padding: spacing.lg },
+            ]}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefetching}
+                onRefresh={() => {
+                  refetch();
+                }}
+                colors={[colors.primary]}
+                tintColor={colors.primary}
+              />
+            }
           />
         )}
-        contentContainerStyle={styles.listContent}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => {
-              refetch();
-            }}
-            colors={['#2563EB']}
-            tintColor="#2563EB"
-          />
-        }
-      />
+      </View>
     );
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: colors.background }]}
+      edges={['top']}
+    >
       {/* Header bar */}
-      <View style={styles.header}>
+      <View
+        style={[
+          styles.header,
+          {
+            backgroundColor: colors.surface,
+            borderBottomColor: colors.border,
+            paddingHorizontal: spacing.lg,
+            paddingVertical: spacing.md,
+          },
+        ]}
+      >
         <View style={styles.headerTitleContainer}>
-          <Text style={styles.headerTitle}>SmartStudy</Text>
-          {user?.email ? (
-            <Text style={styles.headerSubtitle} numberOfLines={1}>
-              {user.email}
-            </Text>
-          ) : null}
+          <AppText variant="screenTitle">Library</AppText>
+          <AppText variant="supporting" color={colors.textSecondary}>
+            PDF or TXT • Max 10 MB
+          </AppText>
         </View>
 
-        <View style={styles.headerActions}>
-          <TouchableOpacity
-            style={styles.importButton}
-            onPress={handlePickAndUpload}
-            activeOpacity={0.8}
-            testID="header-import-button"
+        <TouchableOpacity
+          style={[
+            styles.importButton,
+            {
+              backgroundColor: colors.primary,
+              borderRadius: radii.md,
+              paddingHorizontal: spacing.lg,
+            },
+          ]}
+          onPress={handlePickAndUpload}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel="Import document"
+          testID="header-import-button"
+        >
+          <Text
+            style={[styles.importButtonText, { color: colors.textOnPrimary }]}
           >
-            <Text style={styles.importButtonText}>+ Import</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.signOutButton}
-            onPress={logout}
-            activeOpacity={0.8}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            testID="header-signout-button"
-          >
-            <Text style={styles.signOutText}>Sign out</Text>
-          </TouchableOpacity>
-        </View>
+            + Import
+          </Text>
+        </TouchableOpacity>
       </View>
 
       {/* Main content */}
@@ -252,61 +389,46 @@ export function DocumentsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F9FAFB',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
   },
   headerTitleContainer: {
     flex: 1,
     marginRight: 12,
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  headerSubtitle: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginTop: 2,
-  },
-  headerActions: {
-    flexDirection: 'row',
+  importButton: {
+    minHeight: 40,
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  importButton: {
-    backgroundColor: '#2563EB',
-    paddingVertical: 7,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    marginRight: 10,
-  },
   importButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
-  },
-  signOutButton: {
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-  },
-  signOutText: {
-    color: '#EF4444',
-    fontSize: 13,
-    fontWeight: '500',
   },
   content: {
     flex: 1,
   },
+  controlsContainer: {
+    width: '100%',
+  },
+  filtersRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderWidth: 1,
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
   listContent: {
-    padding: 16,
+    flexGrow: 1,
   },
 });

@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useTheme } from '../../../shared/theme';
 
 export interface UploadProgressModalProps {
   visible: boolean;
@@ -18,6 +19,12 @@ export function UploadProgressModal({
   fileName,
   progressPercent,
 }: UploadProgressModalProps) {
+  const { theme } = useTheme();
+  const { colors, radii, shadows, spacing } = theme;
+
+  const clampedPercent = Math.min(Math.max(progressPercent, 0), 100);
+  const isServerHandoff = clampedPercent >= 100;
+
   return (
     <Modal
       visible={visible}
@@ -26,26 +33,67 @@ export function UploadProgressModal({
       statusBarTranslucent
       testID="upload-progress-modal"
     >
-      <View style={styles.overlay}>
-        <View style={styles.card}>
-          <ActivityIndicator size="large" color="#2563EB" style={styles.spinner} />
-          <Text style={styles.title}>Uploading document...</Text>
-          <Text style={styles.fileName} numberOfLines={1}>
+      <View
+        style={[
+          styles.overlay,
+          { backgroundColor: colors.overlay, padding: spacing.xxl },
+        ]}
+      >
+        <View
+          style={[
+            styles.card,
+            shadows.md,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: radii.xl,
+              padding: spacing.xxl,
+            },
+          ]}
+        >
+          <ActivityIndicator
+            size="large"
+            color={colors.primary}
+            style={styles.spinner}
+          />
+          <Text style={[styles.title, { color: colors.textPrimary }]}>
+            {isServerHandoff
+              ? 'Queued for server processing...'
+              : 'Uploading document...'}
+          </Text>
+          <Text
+            style={[styles.fileName, { color: colors.textSecondary }]}
+            numberOfLines={1}
+          >
             {fileName}
           </Text>
 
-          {/* Progress bar container */}
-          <View style={styles.progressBarBackground}>
+          <View
+            style={[
+              styles.progressBarBackground,
+              { backgroundColor: colors.surfaceSecondary },
+            ]}
+          >
             <View
               style={[
                 styles.progressBarFill,
-                { width: `${Math.min(Math.max(progressPercent, 0), 100)}%` },
+                {
+                  backgroundColor: colors.primary,
+                  width: `${clampedPercent}%`,
+                },
               ]}
               testID="progress-bar-fill"
             />
           </View>
 
-          <Text style={styles.percentText}>{progressPercent}%</Text>
+          <Text style={[styles.percentText, { color: colors.primary }]}>
+            {clampedPercent}%
+          </Text>
+          <Text style={[styles.helperText, { color: colors.textMuted }]}>
+            {isServerHandoff
+              ? 'Upload complete. Extracting and indexing pages in the background.'
+              : 'Accepted: PDF or TXT up to 10 MB'}
+          </Text>
         </View>
       </View>
     </Modal>
@@ -55,23 +103,14 @@ export function UploadProgressModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 24,
   },
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 24,
     width: '100%',
     maxWidth: 340,
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 12,
-    elevation: 8,
+    borderWidth: 1,
   },
   spinner: {
     marginBottom: 16,
@@ -79,31 +118,33 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 17,
     fontWeight: '700',
-    color: '#111827',
     marginBottom: 6,
+    textAlign: 'center',
   },
   fileName: {
     fontSize: 13,
-    color: '#6B7280',
     marginBottom: 20,
     textAlign: 'center',
   },
   progressBarBackground: {
     width: '100%',
     height: 8,
-    backgroundColor: '#E5E7EB',
     borderRadius: 4,
     overflow: 'hidden',
     marginBottom: 8,
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#2563EB',
     borderRadius: 4,
   },
   percentText: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#2563EB',
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  helperText: {
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 16,
   },
 });

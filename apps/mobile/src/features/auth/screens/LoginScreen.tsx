@@ -4,18 +4,20 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { loginRequestSchema } from '@smartstudy/shared';
 import type { AuthNavigationProp } from '../../../app/navigation/types';
 import { saveTokens } from '../../../shared/lib/token-storage';
+import { useTheme } from '../../../shared/theme';
 import { loginUser, parseAuthErrorMessage } from '../api/auth.api';
 import { useAuthStore } from '../store/auth.store';
 import { AuthLink, PrimaryButton } from './components/AuthButton';
 import { AuthInput, type AuthInputRef } from './components/AuthInput';
 import { AuthLayout } from './components/AuthLayout';
-import { colors } from './components/theme';
 
 type Errors = { email?: string; password?: string };
 
 export function LoginScreen() {
   const navigation = useNavigation<AuthNavigationProp>();
   const setAuth = useAuthStore((state) => state.setAuth);
+  const { theme } = useTheme();
+  const { colors, radii } = theme;
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -74,8 +76,20 @@ export function LoginScreen() {
       }
     >
       {serverError ? (
-        <View style={styles.serverError} accessibilityRole="alert">
-          <Text style={styles.serverErrorText}>{serverError}</Text>
+        <View
+          style={[
+            styles.serverError,
+            {
+              backgroundColor: colors.dangerSoft,
+              borderColor: colors.danger,
+              borderRadius: radii.md,
+            },
+          ]}
+          accessibilityRole="alert"
+        >
+          <Text style={[styles.serverErrorText, { color: colors.danger }]}>
+            {serverError}
+          </Text>
         </View>
       ) : null}
 
@@ -130,7 +144,9 @@ export function LoginScreen() {
         }}
         accessibilityRole="link"
       >
-        <Text style={styles.forgotText}>Forgot password?</Text>
+        <Text style={[styles.forgotText, { color: colors.primary }]}>
+          Forgot password?
+        </Text>
       </Pressable>
 
       <PrimaryButton label="Sign in" onPress={handleLogin} loading={loading} />
@@ -140,16 +156,12 @@ export function LoginScreen() {
 
 const styles = StyleSheet.create({
   serverError: {
-    backgroundColor: '#FEE2E2',
     borderWidth: 1,
-    borderColor: '#FCA5A5',
-    borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     marginBottom: 16,
   },
   serverErrorText: {
-    color: '#B91C1C',
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
@@ -163,6 +175,5 @@ const styles = StyleSheet.create({
   forgotText: {
     fontSize: 14,
     fontWeight: '600',
-    color: colors.indigo,
   },
 });

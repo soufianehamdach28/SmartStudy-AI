@@ -92,6 +92,39 @@ jest.mock('@react-native-community/netinfo', () =>
   require('@react-native-community/netinfo/jest/netinfo-mock.js'),
 );
 
+// Mock react-native-svg
+jest.mock('react-native-svg', () => {
+  const React = require('react');
+  const View = require('react-native').View;
+  const MockSvg = (props) => React.createElement(View, props, props.children);
+  return {
+    __esModule: true,
+    default: MockSvg,
+    Svg: MockSvg,
+    Circle: MockSvg,
+    Ellipse: MockSvg,
+    G: MockSvg,
+    Text: MockSvg,
+    TSpan: MockSvg,
+    TextPath: MockSvg,
+    Path: MockSvg,
+    Polygon: MockSvg,
+    Polyline: MockSvg,
+    Line: MockSvg,
+    Rect: MockSvg,
+    Use: MockSvg,
+    Image: MockSvg,
+    Symbol: MockSvg,
+    Defs: MockSvg,
+    LinearGradient: MockSvg,
+    RadialGradient: MockSvg,
+    Stop: MockSvg,
+    ClipPath: MockSvg,
+    Pattern: MockSvg,
+    Mask: MockSvg,
+  };
+});
+
 // Disable looped animations in tests
 const { AccessibilityInfo } = require('react-native');
 if (AccessibilityInfo) {

@@ -6,6 +6,7 @@ import {
 } from 'react-native';
 import type { Citation, Message } from '@smartstudy/shared';
 import { MarkdownView } from '../../../shared/components/MarkdownView';
+import { useTheme } from '../../../shared/theme';
 import { CitationPill } from './CitationPill';
 
 export interface MessageBubbleProps {
@@ -29,8 +30,15 @@ export function MessageBubble({
   message,
   onCitationPress,
 }: MessageBubbleProps) {
+  const { theme } = useTheme();
+  const { colors, radii } = theme;
+
   const isUser = message.role === 'USER';
   const hasCitations = !isUser && message.citations && message.citations.length > 0;
+
+  const bubbleBg = isUser ? colors.primary : colors.surface;
+  const bubbleBorderColor = isUser ? colors.primary : colors.border;
+  const timestampColor = isUser ? colors.textOnPrimary : colors.textMuted;
 
   return (
     <View
@@ -42,25 +50,41 @@ export function MessageBubble({
     >
       {!isUser && (
         <View style={styles.assistantHeader}>
-          <Text style={styles.assistantBadge}>🤖 AI Tutor</Text>
+          <Text style={[styles.assistantBadge, { color: colors.textSecondary }]}>
+            🤖 AI Tutor
+          </Text>
         </View>
       )}
 
       <View
         style={[
           styles.bubble,
+          {
+            backgroundColor: bubbleBg,
+            borderColor: bubbleBorderColor,
+            borderRadius: radii.lg,
+          },
           isUser ? styles.userBubble : styles.assistantBubble,
         ]}
       >
         {isUser ? (
-          <Text style={styles.userText}>{message.content}</Text>
+          <Text style={[styles.userText, { color: colors.textOnPrimary }]}>
+            {message.content}
+          </Text>
         ) : (
           <MarkdownView content={message.content} />
         )}
 
         {hasCitations && (
-          <View style={styles.citationsContainer}>
-            <Text style={styles.citationsLabel}>Sources:</Text>
+          <View
+            style={[
+              styles.citationsContainer,
+              { borderTopColor: colors.border },
+            ]}
+          >
+            <Text style={[styles.citationsLabel, { color: colors.textMuted }]}>
+              Sources:
+            </Text>
             <View style={styles.pillsRow}>
               {message.citations.map((citation, idx) => (
                 <CitationPill
@@ -76,7 +100,8 @@ export function MessageBubble({
         <Text
           style={[
             styles.timestamp,
-            isUser ? styles.userTimestamp : styles.assistantTimestamp,
+            { color: timestampColor },
+            isUser && styles.userTimestamp,
           ]}
         >
           {formatTime(message.createdAt)}
@@ -106,25 +131,19 @@ const styles = StyleSheet.create({
   assistantBadge: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
   },
   bubble: {
-    borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   userBubble: {
-    backgroundColor: '#2563EB',
     borderBottomRightRadius: 4,
   },
   assistantBubble: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
     borderWidth: 1,
     borderBottomLeftRadius: 4,
   },
   userText: {
-    color: '#FFFFFF',
     fontSize: 15,
     lineHeight: 22,
   },
@@ -132,12 +151,10 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
   },
   citationsLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
     marginBottom: 6,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -153,9 +170,6 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-end',
   },
   userTimestamp: {
-    color: 'rgba(255, 255, 255, 0.7)',
-  },
-  assistantTimestamp: {
-    color: '#94A3B8',
+    opacity: 0.78,
   },
 });

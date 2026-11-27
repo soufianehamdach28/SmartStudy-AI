@@ -16,11 +16,23 @@ import {
 
 export const CHAT_QUERY_KEYS = {
   all: ['conversations'] as const,
+  list: (page = 1, limit = 50) =>
+    ['conversations', 'list', page, limit] as const,
   byDocument: (documentId: string) =>
     ['conversations', 'document', documentId] as const,
   detail: (conversationId: string) =>
     ['conversations', 'detail', conversationId] as const,
 };
+
+/**
+ * Fetches all conversations across documents for the current user.
+ */
+export function useConversations(page = 1, limit = 50) {
+  return useQuery<PaginatedConversationsResponse>({
+    queryKey: CHAT_QUERY_KEYS.list(page, limit),
+    queryFn: () => fetchConversations(undefined, page, limit),
+  });
+}
 
 /**
  * Fetches conversations for a document.

@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import type { Conversation } from '@smartstudy/shared';
 import { useFavoritesStore } from '../../../shared/store/favorites.store';
+import { useTheme } from '../../../shared/theme';
 import {
   useDeleteConversation,
   useDocumentConversations,
@@ -48,6 +49,8 @@ export function ConversationHistoryModal({
   onNewChat,
   onClose,
 }: ConversationHistoryModalProps) {
+  const { theme } = useTheme();
+  const { colors, radii, shadows } = theme;
   const [filterFavorites, setFilterFavorites] = useState(false);
 
   const { data, isLoading } = useDocumentConversations(documentId);
@@ -60,6 +63,13 @@ export function ConversationHistoryModal({
   const filteredItems = filterFavorites
     ? items.filter((c) => isFavorite('CONVERSATION', c.id))
     : items;
+
+  const allTabTextColor = !filterFavorites
+    ? colors.textPrimary
+    : colors.textSecondary;
+  const favTabTextColor = filterFavorites
+    ? colors.textPrimary
+    : colors.textSecondary;
 
   const handleDelete = (conv: Conversation) => {
     Alert.alert(
@@ -91,33 +101,61 @@ export function ConversationHistoryModal({
       testID="conversation-history-modal"
     >
       <TouchableWithoutFeedback onPress={onClose} testID="history-backdrop">
-        <View style={styles.backdrop}>
+        <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
           <TouchableWithoutFeedback>
-            <View style={styles.sheet} testID="history-sheet">
+            <View
+              style={[styles.sheet, { backgroundColor: colors.surface }]}
+              testID="history-sheet"
+            >
               {/* Header */}
               <View style={styles.header}>
                 <View>
-                  <Text style={styles.headerTitle}>Chat History</Text>
-                  <Text style={styles.headerSubtitle}>
+                  <Text
+                    style={[styles.headerTitle, { color: colors.textPrimary }]}
+                  >
+                    Chat History
+                  </Text>
+                  <Text
+                    style={[
+                      styles.headerSubtitle,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
                     Saved conversations for this document
                   </Text>
                 </View>
 
                 <TouchableOpacity
-                  style={styles.closeButton}
+                  style={[
+                    styles.closeButton,
+                    { backgroundColor: colors.surfaceSecondary },
+                  ]}
                   onPress={onClose}
                   accessibilityRole="button"
                   accessibilityLabel="Close history"
                   testID="close-history-button"
                 >
-                  <Text style={styles.closeButtonText}>✕</Text>
+                  <Text
+                    style={[
+                      styles.closeButtonText,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    ✕
+                  </Text>
                 </TouchableOpacity>
               </View>
 
               {/* Action Buttons: New Chat + Filter Tabs */}
               <View style={styles.controlsRow}>
                 <TouchableOpacity
-                  style={styles.newChatButton}
+                  style={[
+                    styles.newChatButton,
+                    {
+                      backgroundColor: colors.primary,
+                      borderRadius: radii.md,
+                    },
+                  ]}
                   onPress={() => {
                     onNewChat();
                     onClose();
@@ -126,23 +164,38 @@ export function ConversationHistoryModal({
                   accessibilityLabel="Start new chat"
                   testID="new-chat-button"
                 >
-                  <Text style={styles.newChatButtonText}>+ New Chat</Text>
+                  <Text
+                    style={[
+                      styles.newChatButtonText,
+                      { color: colors.textOnPrimary },
+                    ]}
+                  >
+                    + New Chat
+                  </Text>
                 </TouchableOpacity>
 
-                <View style={styles.filterTabs}>
+                <View
+                  style={[
+                    styles.filterTabs,
+                    {
+                      backgroundColor: colors.surfaceSecondary,
+                      borderRadius: radii.md,
+                    },
+                  ]}
+                >
                   <TouchableOpacity
                     style={[
                       styles.filterTab,
-                      !filterFavorites && styles.filterTabActive,
+                      !filterFavorites && [
+                        shadows.sm,
+                        { backgroundColor: colors.surface },
+                      ],
                     ]}
                     onPress={() => setFilterFavorites(false)}
                     testID="filter-all-button"
                   >
                     <Text
-                      style={[
-                        styles.filterTabText,
-                        !filterFavorites && styles.filterTabTextActive,
-                      ]}
+                      style={[styles.filterTabText, { color: allTabTextColor }]}
                     >
                       All ({items.length})
                     </Text>
@@ -151,16 +204,16 @@ export function ConversationHistoryModal({
                   <TouchableOpacity
                     style={[
                       styles.filterTab,
-                      filterFavorites && styles.filterTabActive,
+                      filterFavorites && [
+                        shadows.sm,
+                        { backgroundColor: colors.surface },
+                      ],
                     ]}
                     onPress={() => setFilterFavorites(true)}
                     testID="filter-favorites-button"
                   >
                     <Text
-                      style={[
-                        styles.filterTabText,
-                        filterFavorites && styles.filterTabTextActive,
-                      ]}
+                      style={[styles.filterTabText, { color: favTabTextColor }]}
                     >
                       ★ Favorites
                     </Text>
@@ -171,15 +224,22 @@ export function ConversationHistoryModal({
               {/* Conversations List */}
               {isLoading ? (
                 <View style={styles.loadingContainer}>
-                  <ActivityIndicator size="small" color="#2563EB" />
-                  <Text style={styles.loadingText}>Loading history...</Text>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text
+                    style={[
+                      styles.loadingText,
+                      { color: colors.textSecondary },
+                    ]}
+                  >
+                    Loading history...
+                  </Text>
                 </View>
               ) : filteredItems.length === 0 ? (
                 <View style={styles.emptyContainer}>
                   <Text style={styles.emptyIcon}>
                     {filterFavorites ? '⭐' : '💬'}
                   </Text>
-                  <Text style={styles.emptyText}>
+                  <Text style={[styles.emptyText, { color: colors.textMuted }]}>
                     {filterFavorites
                       ? 'No favorite conversations yet.'
                       : 'No previous conversations found.'}
@@ -193,11 +253,28 @@ export function ConversationHistoryModal({
                     const isActive = item.id === activeConversationId;
                     const favorited = isFavorite('CONVERSATION', item.id);
 
+                    const itemBg = isActive
+                      ? colors.primarySoft
+                      : colors.surfaceSecondary;
+                    const itemBorder = isActive
+                      ? colors.primary
+                      : colors.border;
+                    const itemTitleColor = isActive
+                      ? colors.primary
+                      : colors.textPrimary;
+                    const starColor = favorited
+                      ? colors.warning
+                      : colors.textMuted;
+
                     return (
                       <TouchableOpacity
                         style={[
                           styles.itemCard,
-                          isActive && styles.itemCardActive,
+                          {
+                            backgroundColor: itemBg,
+                            borderColor: itemBorder,
+                            borderRadius: radii.md,
+                          },
                         ]}
                         onPress={() => {
                           onSelectConversation(item.id);
@@ -211,21 +288,36 @@ export function ConversationHistoryModal({
                             <Text
                               style={[
                                 styles.itemTitle,
-                                isActive && styles.itemTitleActive,
+                                { color: itemTitleColor },
                               ]}
                               numberOfLines={1}
                             >
                               {item.title}
                             </Text>
                             {isActive && (
-                              <View style={styles.activeBadge}>
-                                <Text style={styles.activeBadgeText}>
+                              <View
+                                style={[
+                                  styles.activeBadge,
+                                  { backgroundColor: colors.primarySoft },
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.activeBadgeText,
+                                    { color: colors.primary },
+                                  ]}
+                                >
                                   Active
                                 </Text>
                               </View>
                             )}
                           </View>
-                          <Text style={styles.itemDate}>
+                          <Text
+                            style={[
+                              styles.itemDate,
+                              { color: colors.textMuted },
+                            ]}
+                          >
                             {formatDate(item.createdAt)}
                           </Text>
                         </View>
@@ -245,7 +337,7 @@ export function ConversationHistoryModal({
                             }
                             testID={`favorite-button-${item.id}`}
                           >
-                            <Text style={styles.starText}>
+                            <Text style={[styles.starText, { color: starColor }]}>
                               {favorited ? '★' : '☆'}
                             </Text>
                           </TouchableOpacity>
@@ -278,11 +370,9 @@ export function ConversationHistoryModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.55)',
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '80%',
@@ -300,25 +390,21 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#0F172A',
   },
   headerSubtitle: {
     fontSize: 12,
-    color: '#64748B',
     marginTop: 2,
   },
   closeButton: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#F1F5F9',
     justifyContent: 'center',
     alignItems: 'center',
   },
   closeButtonText: {
     fontSize: 14,
     fontWeight: 'bold',
-    color: '#64748B',
   },
   controlsRow: {
     flexDirection: 'row',
@@ -328,20 +414,15 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   newChatButton: {
-    backgroundColor: '#2563EB',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    borderRadius: 12,
   },
   newChatButtonText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
   },
   filterTabs: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
     padding: 3,
   },
   filterTab: {
@@ -349,21 +430,9 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 8,
   },
-  filterTabActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-    elevation: 2,
-  },
   filterTabText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
-  },
-  filterTabTextActive: {
-    color: '#0F172A',
   },
   loadingContainer: {
     paddingVertical: 40,
@@ -371,7 +440,6 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     fontSize: 13,
-    color: '#64748B',
     marginTop: 8,
   },
   emptyContainer: {
@@ -384,7 +452,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 13,
-    color: '#94A3B8',
   },
   listContent: {
     paddingBottom: 20,
@@ -393,15 +460,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 12,
-    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
     marginBottom: 8,
-  },
-  itemCardActive: {
-    borderColor: '#93C5FD',
-    backgroundColor: '#EFF6FF',
   },
   itemMain: {
     flex: 1,
@@ -415,14 +475,9 @@ const styles = StyleSheet.create({
   itemTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#1E293B',
     flexShrink: 1,
   },
-  itemTitleActive: {
-    color: '#1D4ED8',
-  },
   activeBadge: {
-    backgroundColor: '#DBEAFE',
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -430,11 +485,9 @@ const styles = StyleSheet.create({
   activeBadgeText: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#1E40AF',
   },
   itemDate: {
     fontSize: 11,
-    color: '#94A3B8',
     marginTop: 3,
   },
   itemActions: {
@@ -447,7 +500,6 @@ const styles = StyleSheet.create({
   },
   starText: {
     fontSize: 18,
-    color: '#EAB308',
   },
   trashText: {
     fontSize: 14,

@@ -11,12 +11,17 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AppStackParamList } from '../../../app/navigation/types';
-import { EmptyView } from '../../../shared/components/EmptyView';
-import { ErrorView } from '../../../shared/components/ErrorView';
-import { LoadingView } from '../../../shared/components/LoadingView';
-import { MarkdownView } from '../../../shared/components/MarkdownView';
-import { OfflineView } from '../../../shared/components/OfflineView';
+import {
+  AppCard,
+  AppHeader,
+  EmptyView,
+  ErrorView,
+  LoadingView,
+  MarkdownView,
+  OfflineView,
+} from '../../../shared/components';
 import { useNetworkStatus } from '../../../shared/hooks/useNetworkStatus';
+import { useTheme } from '../../../shared/theme';
 import { parseDocumentErrorMessage } from '../api/documents.api';
 import {
   useDocumentSummary,
@@ -32,6 +37,8 @@ export function DocumentSummaryScreen({ route, navigation }: Props) {
     useDocumentSummary(documentId);
   const regenerateMutation = useRegenerateDocumentSummary(documentId);
   const { isOffline } = useNetworkStatus();
+  const { theme } = useTheme();
+  const { colors, radii, spacing } = theme;
 
   const [copied, setCopied] = useState(false);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,50 +72,60 @@ export function DocumentSummaryScreen({ route, navigation }: Props) {
     try {
       await regenerateMutation.mutateAsync();
     } catch (err) {
-      Alert.alert(
-        'Regeneration Failed',
-        parseDocumentErrorMessage(err),
-      );
+      Alert.alert('Regeneration Failed', parseDocumentErrorMessage(err));
     }
   };
 
   const isWorking = isLoading || isRefetching || regenerateMutation.isPending;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: colors.background }]}
+      edges={['top', 'bottom']}
+      testID="document-summary-screen"
+    >
       {/* Top App Bar */}
-      <View style={styles.appBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Text style={styles.backButtonText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.appBarTitle} numberOfLines={1}>
-          {documentTitle}
-        </Text>
-        <View style={styles.appBarActions}>
-          {data?.summary && (
+      <AppHeader
+        title={documentTitle}
+        subtitle="Course Summary"
+        onBack={() => navigation.goBack()}
+        rightActions={
+          data?.summary ? (
             <TouchableOpacity
               onPress={handleCopy}
-              style={styles.actionPill}
+              style={[
+                styles.actionPill,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderRadius: radii.full,
+                },
+              ]}
               accessibilityRole="button"
               accessibilityLabel="Copy summary to clipboard"
             >
-              <Text style={styles.actionPillText}>
+              <Text style={[styles.actionPillText, { color: colors.primary }]}>
                 {copied ? '✓ Copied' : 'Copy'}
               </Text>
             </TouchableOpacity>
-          )}
-        </View>
-      </View>
+          ) : undefined
+        }
+        testID="summary-header"
+      />
 
       {/* Mandatory AI Disclaimer Notice (Security Rule #12) */}
-      <View style={styles.disclaimerBanner} testID="ai-disclaimer-banner">
+      <View
+        style={[
+          styles.disclaimerBanner,
+          {
+            backgroundColor: colors.warningSoft,
+            borderColor: colors.warning,
+            borderRadius: radii.md,
+          },
+        ]}
+        testID="ai-disclaimer-banner"
+      >
         <Text style={styles.disclaimerIcon}>⚠️</Text>
-        <Text style={styles.disclaimerText}>
+        <Text style={[styles.disclaimerText, { color: colors.warning }]}>
           <Text style={styles.disclaimerBold}>AI answers may be incorrect.</Text>{' '}
           Please verify key facts and formulas with your original document.
         </Text>
@@ -138,26 +155,55 @@ export function DocumentSummaryScreen({ route, navigation }: Props) {
       ) : (
         <ScrollView
           style={styles.scrollContainer}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { padding: spacing.lg },
+          ]}
           showsVerticalScrollIndicator={false}
         >
-          {data.cached && (
-            <View style={styles.cachedBadge}>
-              <Text style={styles.cachedBadgeText}>⚡ Loaded from cache</Text>
-            </View>
-          )}
+          <AppCard variant="elevated" testID="summary-reading-card">
+            {data.cached && (
+              <View
+                style={[
+                  styles.cachedBadge,
+                  {
+                    backgroundColor: colors.surfaceSecondary,
+                    borderRadius: radii.full,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.cachedBadgeText,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  ⚡ Loaded from cache
+                </Text>
+              </View>
+            )}
 
-          <MarkdownView content={data.summary} />
+            <MarkdownView content={data.summary} />
+          </AppCard>
 
           <View style={styles.footerActions}>
             <TouchableOpacity
-              style={styles.regenerateButton}
+              style={[
+                styles.regenerateButton,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.borderStrong,
+                  borderRadius: radii.md,
+                },
+              ]}
               onPress={handleRegenerate}
               disabled={isWorking}
               accessibilityRole="button"
               accessibilityLabel="Regenerate summary"
             >
-              <Text style={styles.regenerateButtonText}>
+              <Text
+                style={[styles.regenerateButtonText, { color: colors.primary }]}
+              >
                 {regenerateMutation.isPending
                   ? 'Regenerating...'
                   : '↻ Regenerate Summary'}
@@ -173,61 +219,25 @@ export function DocumentSummaryScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  appBar: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  backButton: {
-    paddingVertical: 8,
-    paddingRight: 12,
-  },
-  backButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#4F46E5',
-  },
-  appBarTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-    textAlign: 'center',
-    marginHorizontal: 8,
-  },
-  appBarActions: {
-    minWidth: 64,
-    alignItems: 'flex-end',
   },
   actionPill: {
-    backgroundColor: '#EEF2FF',
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 14,
+    minHeight: 32,
+    justifyContent: 'center',
   },
   actionPillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#4F46E5',
   },
   disclaimerBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 10,
     marginHorizontal: 16,
     marginTop: 12,
-    borderRadius: 8,
   },
   disclaimerIcon: {
     fontSize: 16,
@@ -236,7 +246,6 @@ const styles = StyleSheet.create({
   disclaimerText: {
     flex: 1,
     fontSize: 12,
-    color: '#92400E',
     lineHeight: 18,
   },
   disclaimerBold: {
@@ -244,39 +253,33 @@ const styles = StyleSheet.create({
   },
   cachedBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: '#F1F5F9',
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 12,
     marginBottom: 12,
   },
   cachedBadgeText: {
     fontSize: 12,
-    color: '#64748B',
     fontWeight: '500',
   },
   scrollContainer: {
     flex: 1,
   },
   scrollContent: {
-    padding: 16,
     paddingBottom: 40,
   },
   footerActions: {
-    marginTop: 32,
+    marginTop: 24,
     alignItems: 'center',
   },
   regenerateButton: {
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 20,
     paddingVertical: 12,
-    borderRadius: 10,
   },
   regenerateButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#4F46E5',
   },
 });

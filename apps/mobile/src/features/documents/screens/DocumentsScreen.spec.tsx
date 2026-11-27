@@ -291,4 +291,89 @@ describe('DocumentsScreen', () => {
     expect(documentPickerModule.pickCourseDocument).not.toHaveBeenCalled();
     expect(mockMutateAsyncUpload).not.toHaveBeenCalled();
   });
+
+  it('filters documents by search query in library-search-input', () => {
+    const secondDoc = {
+      ...mockDoc,
+      id: 'doc-2',
+      title: 'chemistry-lab.txt',
+      mimeType: 'text/plain',
+    };
+
+    (useDocumentsModule.useDocuments as jest.Mock).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { items: [mockDoc, secondDoc], total: 2 },
+      refetch: mockRefetch,
+      isRefetching: false,
+    });
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = ReactTestRenderer.create(<DocumentsScreen />);
+    });
+
+    expect(renderer.root.findAllByType(DocumentCard)).toHaveLength(2);
+
+    const searchInput = renderer.root.findByProps({
+      testID: 'library-search-input',
+    });
+    act(() => {
+      searchInput.props.onChangeText('chemistry');
+    });
+
+    const filteredCards = renderer.root.findAllByType(DocumentCard);
+    expect(filteredCards).toHaveLength(1);
+    expect(filteredCards[0].props.document.id).toBe('doc-2');
+  });
+
+  it('filters documents by status chips and resets filters when no documents match', () => {
+    const processingDoc = {
+      ...mockDoc,
+      id: 'doc-proc',
+      title: 'biology-draft.pdf',
+      status: 'PROCESSING' as const,
+      pageCount: null,
+    };
+
+    (useDocumentsModule.useDocuments as jest.Mock).mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { items: [mockDoc, processingDoc], total: 2 },
+      refetch: mockRefetch,
+      isRefetching: false,
+    });
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = ReactTestRenderer.create(<DocumentsScreen />);
+    });
+
+    // Filter by PROCESSING
+    act(() => {
+      renderer.root
+        .findByProps({ testID: 'library-filter-PROCESSING' })
+        .props.onPress();
+    });
+
+    const procCards = renderer.root.findAllByType(DocumentCard);
+    expect(procCards).toHaveLength(1);
+    expect(procCards[0].props.document.id).toBe('doc-proc');
+
+    // Filter by FAILED (0 matches -> EmptyView with Reset filters)
+    act(() => {
+      renderer.root
+        .findByProps({ testID: 'library-filter-FAILED' })
+        .props.onPress();
+    });
+
+    const emptyFilterView = renderer.root.findByType(EmptyView);
+    expect(emptyFilterView.props.title).toBe('No matching documents');
+
+    act(() => {
+      emptyFilterView.props.onAction();
+    });
+
+    expect(renderer.root.findAllByType(DocumentCard)).toHaveLength(2);
+  });
 });

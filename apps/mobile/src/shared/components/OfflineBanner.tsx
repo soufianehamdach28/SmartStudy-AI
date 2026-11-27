@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useNetworkStatus } from '../hooks/useNetworkStatus';
+import { useTheme } from '../theme';
 
 export interface OfflineBannerProps {
   message?: string;
@@ -12,6 +13,8 @@ export function OfflineBanner({
   style,
 }: OfflineBannerProps) {
   const { isOffline } = useNetworkStatus();
+  const { theme } = useTheme();
+  const { colors, spacing, typography } = theme;
 
   if (!isOffline) {
     return null;
@@ -19,33 +22,43 @@ export function OfflineBanner({
 
   return (
     <View
-      style={[styles.container, style]}
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.warning,
+          paddingVertical: spacing.sm,
+          paddingHorizontal: spacing.lg,
+        },
+        style,
+      ]}
       testID="offline-banner"
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
     >
-      <Text style={styles.icon}>📡</Text>
-      <Text style={styles.text}>{message}</Text>
+      <Text style={[styles.icon, { marginRight: spacing.sm }]}>📡</Text>
+      <Text
+        style={[
+          typography.supporting,
+          styles.text,
+          { color: colors.textOnPrimary },
+        ]}
+      >
+        {message}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#B45309', // Amber-700 for high-contrast accessibility
-    paddingVertical: 8,
-    paddingHorizontal: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
   },
   icon: {
     fontSize: 14,
-    marginRight: 8,
   },
   text: {
-    color: '#FFFFFF',
-    fontSize: 13,
     fontWeight: '600',
     textAlign: 'center',
   },

@@ -6,6 +6,12 @@ import { LoadingView } from '../../../shared/components/LoadingView';
 import { ErrorView } from '../../../shared/components/ErrorView';
 import { MarkdownView } from '../../../shared/components/MarkdownView';
 import {
+  darkColors,
+  lightColors,
+  ThemeProvider,
+  useThemeStore,
+} from '../../../shared/theme';
+import {
   useDocumentSummary,
   useRegenerateDocumentSummary,
 } from '../hooks/useDocumentSummary';
@@ -233,5 +239,55 @@ describe('DocumentSummaryScreen', () => {
     });
 
     expect(mockRefetch).toHaveBeenCalled();
+  });
+
+  it('adapts background colors between light and dark themes', async () => {
+    useThemeStore.setState({ preference: 'light', isHydrated: true });
+    (useDocumentSummary as jest.Mock).mockReturnValue({
+      data: {
+        documentId: 'doc-123',
+        summary: '# Light and Dark Summary',
+        cached: false,
+      },
+      isLoading: false,
+      isError: false,
+      error: null,
+      refetch: jest.fn(),
+      isRefetching: false,
+    });
+
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ThemeProvider>
+          <DocumentSummaryScreen
+            navigation={mockNavigation as any}
+            route={mockRoute as any}
+          />
+        </ThemeProvider>,
+      );
+    });
+
+    const screenLight = renderer.root.findByProps({
+      testID: 'document-summary-screen',
+    });
+    expect(screenLight.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: lightColors.background }),
+      ]),
+    );
+
+    await act(async () => {
+      await useThemeStore.getState().setThemePreference('dark');
+    });
+
+    const screenDark = renderer.root.findByProps({
+      testID: 'document-summary-screen',
+    });
+    expect(screenDark.props.style).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ backgroundColor: darkColors.background }),
+      ]),
+    );
   });
 });

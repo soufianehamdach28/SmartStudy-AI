@@ -9,14 +9,18 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AppStackParamList } from '../../../app/navigation/types';
-import { EmptyView } from '../../../shared/components/EmptyView';
-import { ErrorView } from '../../../shared/components/ErrorView';
-import { LoadingView } from '../../../shared/components/LoadingView';
-import { OfflineView } from '../../../shared/components/OfflineView';
+import {
+  AppHeader,
+  EmptyView,
+  ErrorView,
+  LoadingView,
+  OfflineView,
+} from '../../../shared/components';
 import { useNetworkStatus } from '../../../shared/hooks/useNetworkStatus';
+import { useFavoritesStore } from '../../../shared/store/favorites.store';
+import { useTheme } from '../../../shared/theme';
 import { parseDocumentErrorMessage } from '../api/documents.api';
 import { FlashcardViewer } from '../components/FlashcardViewer';
-import { useFavoritesStore } from '../../../shared/store/favorites.store';
 import {
   useFlashcards,
   useRegenerateFlashcards,
@@ -31,6 +35,8 @@ export function FlashcardsScreen({ route, navigation }: Props) {
     useFlashcards(documentId);
   const regenerateMutation = useRegenerateFlashcards(documentId);
   const { isOffline } = useNetworkStatus();
+  const { theme } = useTheme();
+  const { colors, radii, shadows } = theme;
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
@@ -95,36 +101,63 @@ export function FlashcardsScreen({ route, navigation }: Props) {
   const progressPercent =
     totalCards > 0 ? Math.round(((currentIndex + 1) / totalCards) * 100) : 0;
 
+  const filterChipBg = filterFavoritesOnly
+    ? colors.warningSoft
+    : colors.surface;
+  const filterChipBorder = filterFavoritesOnly ? colors.warning : colors.border;
+  const filterChipTextColor = filterFavoritesOnly
+    ? colors.warning
+    : colors.textSecondary;
+  const prevButtonTextColor =
+    currentIndex === 0 ? colors.textMuted : colors.textPrimary;
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: colors.background }]}
+      edges={['top', 'bottom']}
+      testID="flashcards-screen"
+    >
       {/* Top App Bar */}
-      <View style={styles.appBar}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-          accessibilityRole="button"
-          accessibilityLabel="Go back"
-        >
-          <Text style={styles.backButtonText}>← Back</Text>
-        </TouchableOpacity>
-        <Text style={styles.appBarTitle} numberOfLines={1}>
-          {documentTitle}
-        </Text>
-        <TouchableOpacity
-          onPress={handleRegenerate}
-          disabled={isWorking}
-          style={styles.appBarAction}
-          accessibilityRole="button"
-          accessibilityLabel="Regenerate flashcards"
-        >
-          <Text style={styles.appBarActionText}>↻</Text>
-        </TouchableOpacity>
-      </View>
+      <AppHeader
+        title={documentTitle}
+        subtitle="Flashcards"
+        onBack={() => navigation.goBack()}
+        rightActions={
+          <TouchableOpacity
+            onPress={handleRegenerate}
+            disabled={isWorking}
+            style={[
+              styles.appBarAction,
+              {
+                backgroundColor: colors.primarySoft,
+                borderRadius: radii.md,
+              },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Regenerate flashcards"
+          >
+            <Text style={[styles.appBarActionText, { color: colors.primary }]}>
+              ↻
+            </Text>
+          </TouchableOpacity>
+        }
+        testID="flashcards-header"
+      />
 
       {/* Mandatory AI Disclaimer Notice (Security Rule #12) */}
-      <View style={styles.disclaimerBanner} testID="ai-disclaimer-banner">
+      <View
+        style={[
+          styles.disclaimerBanner,
+          {
+            backgroundColor: colors.warningSoft,
+            borderColor: colors.warning,
+            borderRadius: radii.md,
+          },
+        ]}
+        testID="ai-disclaimer-banner"
+      >
         <Text style={styles.disclaimerIcon}>⚠️</Text>
-        <Text style={styles.disclaimerText}>
+        <Text style={[styles.disclaimerText, { color: colors.warning }]}>
           <Text style={styles.disclaimerBold}>AI answers may be incorrect.</Text>{' '}
           Verify answers with course materials.
         </Text>
@@ -169,30 +202,73 @@ export function FlashcardsScreen({ route, navigation }: Props) {
         )
       ) : isCompleted ? (
         /* Completion View */
-        <View style={styles.completedContainer} testID="flashcards-completed-view">
-          <View style={styles.completedCard}>
+        <View
+          style={styles.completedContainer}
+          testID="flashcards-completed-view"
+        >
+          <View
+            style={[
+              styles.completedCard,
+              shadows.md,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderRadius: radii.xl,
+              },
+            ]}
+          >
             <Text style={styles.completedEmoji}>🎉</Text>
-            <Text style={styles.completedTitle}>Great Study Session!</Text>
-            <Text style={styles.completedSubtitle}>
+            <Text style={[styles.completedTitle, { color: colors.textPrimary }]}>
+              Great Study Session!
+            </Text>
+            <Text
+              style={[styles.completedSubtitle, { color: colors.textSecondary }]}
+            >
               You reviewed all {totalCards} flashcards in this set.
             </Text>
 
             <TouchableOpacity
-              style={styles.primaryActionButton}
+              style={[
+                styles.primaryActionButton,
+                {
+                  backgroundColor: colors.primary,
+                  borderRadius: radii.md,
+                },
+              ]}
               onPress={handleRestart}
               accessibilityRole="button"
               accessibilityLabel="Review again"
             >
-              <Text style={styles.primaryActionButtonText}>Review Again</Text>
+              <Text
+                style={[
+                  styles.primaryActionButtonText,
+                  { color: colors.textOnPrimary },
+                ]}
+              >
+                Review Again
+              </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={styles.secondaryActionButton}
+              style={[
+                styles.secondaryActionButton,
+                {
+                  backgroundColor: colors.surfaceSecondary,
+                  borderRadius: radii.md,
+                },
+              ]}
               onPress={() => navigation.goBack()}
               accessibilityRole="button"
               accessibilityLabel="Back to documents"
             >
-              <Text style={styles.secondaryActionButtonText}>Done</Text>
+              <Text
+                style={[
+                  styles.secondaryActionButtonText,
+                  { color: colors.textPrimary },
+                ]}
+              >
+                Done
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -203,7 +279,12 @@ export function FlashcardsScreen({ route, navigation }: Props) {
           <View style={styles.progressHeader}>
             <View style={styles.progressRow}>
               <View style={styles.cardCountGroup}>
-                <Text style={styles.progressCountText}>
+                <Text
+                  style={[
+                    styles.progressCountText,
+                    { color: colors.textPrimary },
+                  ]}
+                >
                   Card {currentIndex + 1} of {totalCards}
                 </Text>
                 {Boolean(currentCard) && (
@@ -221,7 +302,9 @@ export function FlashcardsScreen({ route, navigation }: Props) {
                     }
                     testID="favorite-flashcard-button"
                   >
-                    <Text style={styles.cardStarIcon}>
+                    <Text
+                      style={[styles.cardStarIcon, { color: colors.warning }]}
+                    >
                       {isCurrentCardFavorite ? '★' : '☆'}
                     </Text>
                   </TouchableOpacity>
@@ -232,7 +315,11 @@ export function FlashcardsScreen({ route, navigation }: Props) {
                 <TouchableOpacity
                   style={[
                     styles.filterChip,
-                    filterFavoritesOnly && styles.filterChipActive,
+                    {
+                      backgroundColor: filterChipBg,
+                      borderColor: filterChipBorder,
+                      borderRadius: radii.full,
+                    },
                   ]}
                   onPress={() => {
                     setFilterFavoritesOnly(!filterFavoritesOnly);
@@ -245,18 +332,36 @@ export function FlashcardsScreen({ route, navigation }: Props) {
                   <Text
                     style={[
                       styles.filterChipText,
-                      filterFavoritesOnly && styles.filterChipTextActive,
+                      { color: filterChipTextColor },
                     ]}
                   >
                     {filterFavoritesOnly ? '★ Starred' : '☆ Filter Starred'}
                   </Text>
                 </TouchableOpacity>
-                <Text style={styles.progressPercentText}>{progressPercent}%</Text>
+                <Text
+                  style={[
+                    styles.progressPercentText,
+                    { color: colors.primary },
+                  ]}
+                >
+                  {progressPercent}%
+                </Text>
               </View>
             </View>
-            <View style={styles.progressBarTrack}>
+            <View
+              style={[
+                styles.progressBarTrack,
+                { backgroundColor: colors.border },
+              ]}
+            >
               <View
-                style={[styles.progressBarFill, { width: `${progressPercent}%` }]}
+                style={[
+                  styles.progressBarFill,
+                  {
+                    backgroundColor: colors.primary,
+                    width: `${progressPercent}%`,
+                  },
+                ]}
                 testID="flashcard-progress-bar"
               />
             </View>
@@ -277,6 +382,10 @@ export function FlashcardsScreen({ route, navigation }: Props) {
               style={[
                 styles.navButton,
                 styles.navButtonSecondary,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                },
                 currentIndex === 0 && styles.navButtonDisabled,
               ]}
               onPress={handlePrev}
@@ -287,7 +396,7 @@ export function FlashcardsScreen({ route, navigation }: Props) {
               <Text
                 style={[
                   styles.navButtonSecondaryText,
-                  currentIndex === 0 && styles.navButtonDisabledText,
+                  { color: prevButtonTextColor },
                 ]}
               >
                 ← Prev
@@ -295,14 +404,19 @@ export function FlashcardsScreen({ route, navigation }: Props) {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.navButton, styles.navButtonPrimary]}
+              style={[styles.navButton, { backgroundColor: colors.primary }]}
               onPress={handleNext}
               accessibilityRole="button"
               accessibilityLabel={
                 currentIndex === totalCards - 1 ? 'Finish review' : 'Next card'
               }
             >
-              <Text style={styles.navButtonPrimaryText}>
+              <Text
+                style={[
+                  styles.navButtonPrimaryText,
+                  { color: colors.textOnPrimary },
+                ]}
+              >
                 {currentIndex === totalCards - 1 ? 'Finish ✓' : 'Next →'}
               </Text>
             </TouchableOpacity>
@@ -316,56 +430,25 @@ export function FlashcardsScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-  appBar: {
-    height: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  backButton: {
-    paddingVertical: 8,
-    paddingRight: 12,
-  },
-  backButtonText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#4F46E5',
-  },
-  appBarTitle: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-    textAlign: 'center',
-    marginHorizontal: 8,
   },
   appBarAction: {
     minWidth: 40,
-    alignItems: 'flex-end',
-    paddingVertical: 4,
+    minHeight: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   appBarActionText: {
-    fontSize: 20,
-    color: '#4F46E5',
+    fontSize: 18,
     fontWeight: '600',
   },
   disclaimerBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 8,
     marginHorizontal: 16,
     marginTop: 10,
-    borderRadius: 8,
   },
   disclaimerIcon: {
     fontSize: 14,
@@ -374,7 +457,6 @@ const styles = StyleSheet.create({
   disclaimerText: {
     flex: 1,
     fontSize: 12,
-    color: '#92400E',
     lineHeight: 16,
   },
   disclaimerBold: {
@@ -402,11 +484,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardFavoriteButton: {
-    padding: 2,
+    padding: 4,
+    minWidth: 32,
+    minHeight: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardStarIcon: {
     fontSize: 18,
-    color: '#EAB308',
   },
   filterGroup: {
     flexDirection: 'row',
@@ -414,44 +499,29 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterChip: {
-    backgroundColor: '#F1F5F9',
-    borderColor: '#E2E8F0',
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  filterChipActive: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
   filterChipText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
-  },
-  filterChipTextActive: {
-    color: '#B45309',
   },
   progressCountText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#475569',
   },
   progressPercentText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#6366F1',
   },
   progressBarTrack: {
     height: 6,
-    backgroundColor: '#E2E8F0',
     borderRadius: 3,
     overflow: 'hidden',
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: '#4F46E5',
     borderRadius: 3,
   },
   cardWrapper: {
@@ -466,34 +536,25 @@ const styles = StyleSheet.create({
   },
   navButton: {
     flex: 1,
+    minHeight: 48,
     paddingVertical: 14,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   navButtonSecondary: {
-    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
   },
   navButtonSecondaryText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#334155',
-  },
-  navButtonPrimary: {
-    backgroundColor: '#4F46E5',
   },
   navButtonPrimaryText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#FFFFFF',
   },
   navButtonDisabled: {
     opacity: 0.4,
-  },
-  navButtonDisabledText: {
-    color: '#94A3B8',
   },
   completedContainer: {
     flex: 1,
@@ -502,18 +563,10 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   completedCard: {
-    backgroundColor: '#FFFFFF',
     width: '100%',
     padding: 28,
-    borderRadius: 20,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 4,
   },
   completedEmoji: {
     fontSize: 48,
@@ -522,38 +575,35 @@ const styles = StyleSheet.create({
   completedTitle: {
     fontSize: 22,
     fontWeight: '700',
-    color: '#0F172A',
     marginBottom: 8,
   },
   completedSubtitle: {
     fontSize: 15,
-    color: '#64748B',
     textAlign: 'center',
     marginBottom: 24,
     lineHeight: 22,
   },
   primaryActionButton: {
-    backgroundColor: '#4F46E5',
     width: '100%',
+    minHeight: 48,
     paddingVertical: 14,
-    borderRadius: 12,
     alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 10,
   },
   primaryActionButtonText: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#FFFFFF',
   },
   secondaryActionButton: {
     width: '100%',
+    minHeight: 44,
     paddingVertical: 12,
-    borderRadius: 12,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   secondaryActionButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#64748B',
   },
 });
