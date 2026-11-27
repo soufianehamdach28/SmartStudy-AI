@@ -1,0 +1,44 @@
+# fly.toml app configuration file for SmartStudy API
+# Reference: https://fly.io/docs/reference/configuration/
+
+app = "smartstudy-api"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  CORS_ORIGINS = "*"
+  S3_REGION = "auto"
+  S3_BUCKET = "smartstudy-documents"
+  S3_FORCE_PATH_STYLE = "true"
+  LLM_PROVIDER = "gemini"
+  LLM_FALLBACK_PROVIDERS = "groq,mistral,openrouter"
+  LLM_TIMEOUT_MS = "30000"
+  GEMINI_MODEL = "gemini-3.5-flash-lite"
+  QUOTA_AI_REQUESTS_PER_DAY = "20"
+  QUOTA_AI_REQUESTS_PER_MONTH = "300"
+  RATE_LIMIT_TTL_SECONDS = "60"
+  RATE_LIMIT_MAX = "60"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+[[http_service.checks]]
+  grace_period = "15s"
+  interval = "30s"
+  method = "GET"
+  timeout = "5s"
+  path = "/health/live"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory_mb = 512

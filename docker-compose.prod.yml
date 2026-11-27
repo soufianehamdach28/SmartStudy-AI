@@ -1,0 +1,123 @@
+name: smartstudy-prod
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: smartstudy-api-prod
+    restart: unless-stopped
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - CORS_ORIGINS=${CORS_ORIGINS:-http://localhost:8081}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-smartstudy}:${POSTGRES_PASSWORD:-smartstudy}@postgres:5432/${POSTGRES_DB:-smartstudy}
+      - REDIS_URL=redis://redis:6379
+      - S3_ENDPOINT=http://storage:8333
+      - S3_REGION=${S3_REGION:-auto}
+      - S3_BUCKET=${S3_BUCKET:-smartstudy-documents}
+      - S3_ACCESS_KEY_ID=${S3_ACCESS_KEY_ID:-smartstudy}
+      - S3_SECRET_ACCESS_KEY=${S3_SECRET_ACCESS_KEY:-smartstudy-dev}
+      - S3_FORCE_PATH_STYLE=${S3_FORCE_PATH_STYLE:-true}
+      - MAX_UPLOAD_BYTES=${MAX_UPLOAD_BYTES:-10485760}
+      - MAX_PAGES=${MAX_PAGES:-300}
+      - JWT_ACCESS_SECRET=${JWT_ACCESS_SECRET:-change-me-to-a-very-secure-random-access-secret-32-chars-min}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:-change-me-to-a-very-secure-random-refresh-secret-32-chars-min}
+      - JWT_ACCESS_TTL=${JWT_ACCESS_TTL:-15m}
+      - JWT_REFRESH_TTL=${JWT_REFRESH_TTL:-30d}
+      - LLM_PROVIDER=${LLM_PROVIDER:-gemini}
+      - LLM_FALLBACK_PROVIDERS=${LLM_FALLBACK_PROVIDERS:-ollama,groq,mistral}
+      - LLM_TIMEOUT_MS=${LLM_TIMEOUT_MS:-60000}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - GROQ_MODEL=${GROQ_MODEL:-}
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY:-}
+      - MISTRAL_MODEL=${MISTRAL_MODEL:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - QUOTA_AI_REQUESTS_PER_DAY=${QUOTA_AI_REQUESTS_PER_DAY:-20}
+      - QUOTA_AI_REQUESTS_PER_MONTH=${QUOTA_AI_REQUESTS_PER_MONTH:-300}
+      - RATE_LIMIT_TTL_SECONDS=${RATE_LIMIT_TTL_SECONDS:-60}
+      - RATE_LIMIT_MAX=${RATE_LIMIT_MAX:-60}
+    command: >
+      sh -c "npx prisma migrate deploy --schema=apps/api/prisma/schema.prisma && node apps/api/dist/main.js"
+    networks:
+      - smartstudy-network
+
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: smartstudy-postgres-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-smartstudy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smartstudy}
+      POSTGRES_DB: ${POSTGRES_DB:-smartstudy}
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-prod-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U smartstudy -d smartstudy']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - smartstudy-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: smartstudy-redis-prod
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-prod-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - smartstudy-network
+
+  storage:
+    image: chrislusf/seaweedfs:latest
+    container_name: smartstudy-storage-prod
+    restart: unless-stopped
+    command: >
+      server -dir=/data
+      -volume.max=100
+      -s3 -s3.port=8333 -s3.autoCreateBucket
+      -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - '8333:8333' # S3 API
+      - '9333:9333' # Master
+    volumes:
+      - storage-prod-data:/data
+      - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:9333/cluster/healthz']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - smartstudy-network
+
+volumes:
+  postgres-prod-data:
+  redis-prod-data:
+  storage-prod-data:
+
+networks:
+  smartstudy-network:
+    driver: bridge
