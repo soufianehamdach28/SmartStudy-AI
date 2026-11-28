@@ -10,7 +10,7 @@ workflows:
     scripts:
       - name: Install npm dependencies
         script: |
-          npm ci
+          DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy" npm ci --workspace=@smartstudy/mobile --workspace=@smartstudy/shared --include-workspace-root
       - name: Build shared package
         script: |
           npm run build -w @smartstudy/shared
