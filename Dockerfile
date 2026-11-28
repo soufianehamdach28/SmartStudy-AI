@@ -11,36 +11,30 @@ WORKDIR /app
 # ==============================================================================
 FROM base AS dependencies
 
-# Copy monorepo manifests
+# Copy monorepo manifests, shared package source, and prisma schema
 COPY package.json package-lock.json ./
-COPY packages/shared/package.json ./packages/shared/
+COPY packages/shared/ ./packages/shared/
 COPY apps/api/package.json ./apps/api/
+COPY apps/api/prisma/ ./apps/api/prisma/
 
-# Install exact dependencies
-RUN npm ci --workspace=@smartstudy/api --workspace=@smartstudy/shared --include-workspace-root
+# Install exact dependencies (builds @smartstudy/shared and generates prisma client)
+RUN DATABASE_URL="postgresql://localhost:5432/build" npm ci --workspace=@smartstudy/api --workspace=@smartstudy/shared --include-workspace-root
 
 # ==============================================================================
-# Stage 3: Build shared packages, Prisma client, and NestJS API
+# Stage 3: Build NestJS API
 # ==============================================================================
 FROM base AS builder
 
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
-
-# 1. Build @smartstudy/shared
 COPY packages/shared/ ./packages/shared/
-RUN npm run build -w @smartstudy/shared
-
-# 2. Generate Prisma Client
-COPY apps/api/prisma/ ./apps/api/prisma/
-RUN npx prisma generate --schema=apps/api/prisma/schema.prisma
-
-# 3. Build @smartstudy/api
 COPY apps/api/ ./apps/api/
+
+# Build @smartstudy/api
 RUN npm run build -w @smartstudy/api
 
-# 4. Prune dev dependencies for lean production artifact
-RUN npm prune --omit=dev --workspace=@smartstudy/api --workspace=@smartstudy/shared
+# Prune dev dependencies for lean production artifact
+RUN DATABASE_URL="postgresql://localhost:5432/build" npm prune --omit=dev --workspace=@smartstudy/api --workspace=@smartstudy/shared --ignore-scripts
 
 # ==============================================================================
 # Stage 4: Production Runner
@@ -59,6 +53,7 @@ COPY --from=builder --chown=nodejs:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=nodejs:nodejs /app/packages/shared/package.json ./packages/shared/package.json
 COPY --from=builder --chown=nodejs:nodejs /app/packages/shared/dist ./packages/shared/dist
 COPY --from=builder --chown=nodejs:nodejs /app/apps/api/package.json ./apps/api/package.json
+COPY --from=builder --chown=nodejs:nodejs /app/apps/api/prisma.config.ts ./apps/api/prisma.config.ts
 COPY --from=builder --chown=nodejs:nodejs /app/apps/api/prisma ./apps/api/prisma
 COPY --from=builder --chown=nodejs:nodejs /app/apps/api/dist ./apps/api/dist
 COPY --from=builder --chown=nodejs:nodejs /app/package.json ./package.json

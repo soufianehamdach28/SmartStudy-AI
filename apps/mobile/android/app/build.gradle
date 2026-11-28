@@ -15,6 +15,9 @@ react {
 
     /* Autolinking */
     autolinkLibrariesWithApp()
+
+    /* Hermes compiler location */
+    hermesCommand = file("../../../../node_modules/hermes-compiler/hermesc/linux64-bin/hermesc").toString()
 }
 
 /**

@@ -7,6 +7,7 @@ import { defineConfig, env } from 'prisma/config';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 loadEnv({ path: path.resolve(here, '../../.env') });
+loadEnv({ path: path.resolve(here, '.env') });
 
 export default defineConfig({
   schema: path.join(here, 'prisma', 'schema.prisma'),

@@ -7,10 +7,11 @@
  *   - Android emulator          : 10.0.2.2 (alias for the host machine)
  *   - iOS simulator             : localhost
  */
-const DEV_API_HOST = '192.168.1.244';
+const DEV_API_HOST = '192.168.1.209';
+//const DEV_API_HOST = '192.168.11.112';
 
 export const config = {
   apiBaseUrl: __DEV__
     ? `http://${DEV_API_HOST}:3000`
-    : 'https://api.smartstudy.example',
+    : 'https://allresco.store',
 } as const;

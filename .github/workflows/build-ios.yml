@@ -1,0 +1,80 @@
+name: Build iOS App
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: 'Build configuration (Release or Debug)'
+        required: true
+        default: 'Release'
+        type: choice
+        options:
+          - Release
+          - Debug
+
+jobs:
+  build-ios:
+    name: Build iOS Application
+    runs-on: macos-14
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Ruby and CocoaPods
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared package
+        run: npm run build -w @smartstudy/shared
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: apps/mobile/ios/Pods
+          key: ${{ runner.os }}-pods-${{ hashFiles('apps/mobile/ios/Podfile.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pods-
+
+      - name: Install CocoaPods
+        working-directory: apps/mobile/ios
+        run: |
+          pod install --repo-update
+
+      - name: Build iOS App (Simulator / Generic Device)
+        working-directory: apps/mobile/ios
+        run: |
+          xcodebuild \
+            -workspace SmartStudy.xcworkspace \
+            -scheme SmartStudy \
+            -configuration ${{ inputs.configuration || 'Release' }} \
+            -sdk iphonesimulator \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Compress Build Artifact
+        working-directory: apps/mobile/ios/build/Build/Products/${{ inputs.configuration || 'Release' }}-iphonesimulator
+        run: |
+          tar -czf SmartStudy-iOS-${{ inputs.configuration || 'Release' }}.tar.gz SmartStudy.app
+
+      - name: Upload iOS App Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartStudy-iOS-${{ inputs.configuration || 'Release' }}
+          path: apps/mobile/ios/build/Build/Products/${{ inputs.configuration || 'Release' }}-iphonesimulator/SmartStudy-iOS-${{ inputs.configuration || 'Release' }}.tar.gz
+          retention-days: 14
